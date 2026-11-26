@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/language-context";
+import { formatDateTime, formatNumber } from "@/lib/format";
 import { supabase } from "@/lib/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ export default function InstantDepositClient({
   initialSettings,
   initialDeposits,
 }: InstantDepositClientProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [selectedNetwork, setSelectedNetwork] = useState<NexusNetwork>("TRON");
   const [amount, setAmount] = useState<string>("100");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -248,7 +249,7 @@ export default function InstantDepositClient({
                   {t("dashboard.totalBalance") || "Balance"}
                 </span>
                 <span className="text-sm font-bold font-mono text-emerald-400">
-                  ${liveBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  ${formatNumber(liveBalance, language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
             </div>
@@ -551,7 +552,7 @@ export default function InstantDepositClient({
                       return (
                         <tr key={dep.id} className="hover:bg-slate-800/30 transition-colors">
                           <td className="py-3 px-4 text-slate-300 font-mono">
-                            {new Date(dep.created_at).toLocaleString(undefined, {
+                            {formatDateTime(dep.created_at, language, {
                               month: "short",
                               day: "numeric",
                               hour: "2-digit",

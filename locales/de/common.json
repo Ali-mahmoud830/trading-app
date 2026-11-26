@@ -47,5 +47,11 @@
   "statusLabel": "Status",
   "youStar": "Sie 🌟",
   "rankLabel": "Rang #{n}",
-  "referralsCount": "{n} Empfehlungen"
+  "referralsCount": "{n} Empfehlungen",
+  "sending": "Wird gesendet...",
+  "noActivityYet": "Noch keine Aktivität",
+  "copy": "Kopieren",
+  "copied": "Kopiert!",
+  "optional": "optional",
+  "updated": "Status aktualisiert"
 }

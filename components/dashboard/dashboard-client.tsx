@@ -23,6 +23,7 @@ import { marketDataService, type MarketData } from "@/lib/market-data";
 import { supabase } from "@/lib/supabase/client";
 import { useLanguage } from "@/contexts/language-context";
 import NotificationBell from "@/components/dashboard/NotificationBell";
+import { formatDateTime, formatNumber } from "@/lib/format";
 
 // ------------------ Interfaces ------------------
 interface UserProfile {
@@ -97,6 +98,7 @@ export default function DashboardClient({
   const [liveBalance, setLiveBalance] = useState<number>(initialBalance);
   const [loading, setLoading] = useState(true);
   const [isImpersonating, setIsImpersonating] = useState(false);
+  const { t, language } = useLanguage();
 
   // Check if admin is viewing as user
   useEffect(() => {
@@ -281,8 +283,6 @@ export default function DashboardClient({
     .slice(0, 5);
 
   // ------------------ UI ------------------
-  const { t } = useLanguage();
-
   return (
     <div
       className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-6 pb-24"
@@ -358,7 +358,7 @@ export default function DashboardClient({
                   </h2>
                   <p className="text-3xl font-bold text-white mt-2">
                     $
-                    {Number(totalBalance ?? 0).toLocaleString(undefined, {
+                    {formatNumber(Number(totalBalance ?? 0), language, {
                       maximumFractionDigits: 2,
                     })}
                   </p>
@@ -466,7 +466,7 @@ export default function DashboardClient({
                         : asset.symbol.includes("JPY")
                           ? price.toFixed(2)
                           : price >= 1000
-                            ? `$${price.toLocaleString()}`
+                            ? `$${formatNumber(price, language)}`
                             : `$${price.toFixed(4)}`}
                     </p>
                     <p
@@ -540,7 +540,7 @@ export default function DashboardClient({
                     <span>{t('packages.roi')}: {trade.roi_percentage ?? 0}%</span>
                     <span>
                       {trade.created_at
-                        ? new Date(trade.created_at).toLocaleString()
+                        ? formatDateTime(trade.created_at, language)
                         : ""}
                     </span>
                   </div>
@@ -592,7 +592,7 @@ export default function DashboardClient({
                       <div>
                         <p className="text-muted-foreground">{t('dashboard.min')}</p>
                         <p className="text-white font-medium">
-                          ${pkg.min_investment.toLocaleString()}
+                          ${formatNumber(pkg.min_investment, language)}
                         </p>
                       </div>
                       <div>

@@ -18,7 +18,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html>
+    <html lang="en" dir="ltr" suppressHydrationWarning>
       <head>
         <meta name="google" content="notranslate" />
       </head>

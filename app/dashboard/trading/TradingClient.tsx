@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/language-context";
 import { TRADING_PAIRS } from "@/lib/trading-pairs";
+import { formatTime } from "@/lib/format";
 
 type TradingClientProps = {
   user: any;
@@ -41,7 +42,7 @@ type TradeRound = {
 type IntervalType = "1min" | "5min" | "15min" | "30min" | "1h";
 
 export default function TradingClient({ user, profile }: TradingClientProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
 
   const PERIODS: { value: IntervalType; label: string }[] = [
     { value: "1min", label: `1 ${t("common.minute") || "min"}` },
@@ -536,7 +537,7 @@ export default function TradingClient({ user, profile }: TradingClientProps) {
                       {tr.type === "CALL" || tr.type === "BUY" ? "▲ BUY" : "▼ SELL"}
                     </span>
                     <p className="text-slate-400 text-xs">
-                      {new Date(tr.created_at).toLocaleTimeString()}
+                      {formatTime(tr.created_at, language)}
                     </p>
                   </div>
                   <div className="text-right">

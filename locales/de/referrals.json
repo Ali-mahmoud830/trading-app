@@ -56,5 +56,6 @@
   "milestoneBonusHistory": "Meilenstein-Bonusverlauf",
   "milestoneItemTitle": "Meilenstein von {count} aktiven Empfehlungen",
   "claimedOn": "Eingelöst am {date}",
-  "totalMilestoneBonuses": "Gesamte Meilenstein-Boni: ${amount}"
+  "totalMilestoneBonuses": "Gesamte Meilenstein-Boni: ${amount}",
+  "shareMessage": "Treten Sie Xspy-trader über meinen Empfehlungslink bei und verdienen Sie tägliche Gewinne!"
 }

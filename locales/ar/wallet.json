@@ -177,5 +177,14 @@
   "regenerateInvoice": "توليد عنوان جديد",
   "instantDepositHistory": "سجل الإيداعات الفورية",
   "txHash": "رقم المعاملة (TxHash)",
-  "network": "الشبكة"
+  "network": "الشبكة",
+  "baseAmount": "مبلغ الإيداع",
+  "paymentConfirmedDesc": "تمت إضافة الأموال إلى رصيدك.",
+  "twoFaProtected": "محمي بـ 2FA",
+  "noWalletsYet": "لم تتم إضافة محافظ بعد",
+  "deleteWalletTitle": "حذف المحفظة",
+  "deleteWalletConfirm": "هل أنت متأكد أنك تريد حذف {name}؟ لا يمكن التراجع عن هذا الإجراء.",
+  "netLabel": "الصافي:",
+  "emailOtpModalTitle": "التحقق الأمني عبر البريد الإلكتروني",
+  "emailOtpModalDesc": "تم إرسال رمز مكوّن من 6 أرقام إلى بريدك الإلكتروني لتأكيد سحب مبلغ ${amount}."
 }

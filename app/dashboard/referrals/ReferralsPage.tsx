@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/language-context";
 import { supabase } from "@/lib/supabase/client";
+import { formatDate } from "@/lib/format";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type ReferralHistory = {
@@ -118,13 +119,14 @@ function StatCard({ title, value, icon, color, isMoney = true }: {
 
 // ─── Milestone Card ───────────────────────────────────────────────────────────
 function MilestoneCard({
-  milestone, activeCount, onClaim, claiming, t,
+  milestone, activeCount, onClaim, claiming, t, language,
 }: {
   milestone: MilestoneData;
   activeCount: number;
   onClaim: (count: number) => void;
   claiming: boolean;
   t: (key: string) => string;
+  language: string;
 }) {
   const progress = Math.min(100, (activeCount / milestone.count) * 100);
   const locked = !milestone.reached && !milestone.claimed;
@@ -194,7 +196,7 @@ function MilestoneCard({
       )}
       {milestone.claimed && milestone.claimed_at && (
         <p className="text-[10px] text-green-600 mt-2 text-center">
-          {(t("referrals.claimedOn") || "Claimed {date}").replace("{date}", new Date(milestone.claimed_at).toLocaleDateString())}
+          {(t("referrals.claimedOn") || "Claimed {date}").replace("{date}", formatDate(milestone.claimed_at, language))}
         </p>
       )}
     </div>
@@ -205,7 +207,7 @@ function MilestoneCard({
 export default function ReferralsPage({
   user, profile, history, topReferrers, commissionLevels, stats, rates,
 }: ReferralsPageProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [milestones, setMilestones] = useState<MilestoneData[]>([]);
@@ -391,6 +393,7 @@ export default function ReferralsPage({
                   onClaim={claimMilestone}
                   claiming={claiming === m.count}
                   t={t}
+                  language={language}
                 />
               ))}
             </div>
@@ -544,7 +547,7 @@ export default function ReferralsPage({
                           <p className="text-white text-sm font-medium">{maskName(ref.username)}</p>
                           <p className="text-slate-400 text-xs">{maskEmail(ref.referred_email ?? null)}</p>
                           <p className="text-slate-500 text-xs">
-                            {t("referrals.joined")} {ref.joinDate ? new Date(ref.joinDate).toLocaleDateString() : "—"}
+                            {t("referrals.joined")} {ref.joinDate ? formatDate(ref.joinDate, language) : "—"}
                           </p>
                         </div>
                         <div className="flex flex-col items-end space-y-1">
@@ -588,7 +591,7 @@ export default function ReferralsPage({
                         </p>
                         {m.claimed_at && (
                           <p className="text-slate-400 text-xs">
-                            {(t("referrals.claimedOn") || "Claimed {date}").replace("{date}", new Date(m.claimed_at).toLocaleDateString())}
+                            {(t("referrals.claimedOn") || "Claimed {date}").replace("{date}", formatDate(m.claimed_at, language))}
                           </p>
                         )}
                       </div>

@@ -56,5 +56,6 @@
   "milestoneBonusHistory": "سجل مكافآت المستويات",
   "milestoneItemTitle": "مكافأة إنجاز {count} إحالات نشطة",
   "claimedOn": "تم الاستلام في {date}",
-  "totalMilestoneBonuses": "إجمالي مكافآت الإنجاز: ${amount}"
+  "totalMilestoneBonuses": "إجمالي مكافآت الإنجاز: ${amount}",
+  "shareMessage": "انضم إلى Xspy-trader عبر رابط الإحالة الخاص بي وابدأ بتحقيق أرباح يومية!"
 }

@@ -47,5 +47,11 @@
   "statusLabel": "Statut",
   "youStar": "Vous 🌟",
   "rankLabel": "Rang #{n}",
-  "referralsCount": "{n} parrainages"
+  "referralsCount": "{n} parrainages",
+  "sending": "Envoi en cours...",
+  "noActivityYet": "Aucune activité pour l'instant",
+  "copy": "Copier",
+  "copied": "Copié !",
+  "optional": "optionnel",
+  "updated": "Statut mis à jour"
 }

@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase/client";
 import { useLanguage } from "@/contexts/language-context";
+import { formatDateTime } from "@/lib/format";
 
 type Network = { id: string; address: string; asset?: string | null };
 type Deposit = {
@@ -32,7 +33,7 @@ const MAX_FILE_SIZE_MB = 5;
 const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/jpg"];
 
 export default function DepositClient({ user, profile, initialSettings, initialWallets }: any) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [networks, setNetworks] = useState<Network[]>(initialWallets || []);
   const [networkId, setNetworkId] = useState<string>(initialWallets?.[0]?.id || "");
   const [amount, setAmount] = useState<string>("");
@@ -420,7 +421,7 @@ export default function DepositClient({ user, profile, initialSettings, initialW
                 <div key={dep.id} className="flex flex-col md:flex-row justify-between p-4 border border-slate-700 rounded-xl bg-slate-700/30 gap-4 hover:bg-slate-700/50 transition-colors">
                   <div className="space-y-1">
                     <p className="text-white font-bold text-lg">${Number(dep.amount).toFixed(2)}</p>
-                    <p className="text-slate-400 text-sm">{mounted ? new Date(dep.created_at).toLocaleString() : "..."}</p>
+                    <p className="text-slate-400 text-sm">{mounted ? formatDateTime(dep.created_at, language) : "..."}</p>
                     {dep.deposit_wallets && (
                       <p className="text-blue-300 text-xs">
                         {dep.deposit_wallets.asset} · {dep.deposit_wallets.address.slice(0, 20)}…

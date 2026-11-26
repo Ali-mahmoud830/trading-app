@@ -56,5 +56,6 @@
   "milestoneBonusHistory": "Milestone Bonus History",
   "milestoneItemTitle": "{count} Active Referrals Milestone",
   "claimedOn": "Claimed {date}",
-  "totalMilestoneBonuses": "Total milestone bonuses: ${amount}"
+  "totalMilestoneBonuses": "Total milestone bonuses: ${amount}",
+  "shareMessage": "Join Xspy-trader using my referral link and start earning daily profits!"
 }

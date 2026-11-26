@@ -43,5 +43,7 @@
   "alreadyEntered": "لا يمكنك دخول نفس الجولة أكثر من مرة.",
   "placeTradeError": "خطأ في وضع الصفقة",
   "tradePlacedSuccess": "تم وضع الصفقة بنجاح!",
-  "loadingTrading": "جاري تحميل التداول..."
+  "loadingTrading": "جاري تحميل التداول...",
+  "entryWindowOpen": "نافذة الدخول مفتوحة — تبدأ الصفقة خلال:",
+  "noTradesYet": "لا توجد تداولات بعد."
 }

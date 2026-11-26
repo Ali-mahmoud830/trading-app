@@ -49,5 +49,9 @@
   "rankLabel": "Rank #{n}",
   "referralsCount": "{n} referrals",
   "sending": "Sending...",
-  "noActivityYet": "No activity yet"
+  "noActivityYet": "No activity yet",
+  "copy": "Copy",
+  "copied": "Copied!",
+  "optional": "optional",
+  "updated": "Status refreshed"
 }

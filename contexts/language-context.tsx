@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react'
 import type { Language } from '@/lib/i18n'
+import { getIntlLocale } from '@/lib/format'
 
 // ─── Static locale imports ────────────────────────────────────────────────────
 // Imported statically so webpack can bundle them safely.
@@ -11,6 +12,7 @@ import enAuth from '../locales/en/auth.json'
 import enDashboard from '../locales/en/dashboard.json'
 import enTrading from '../locales/en/trading.json'
 import enPackages from '../locales/en/packages.json'
+import enPortfolio from '../locales/en/portfolio.json'
 import enReferrals from '../locales/en/referrals.json'
 import enProfile from '../locales/en/profile.json'
 import enWallet from '../locales/en/wallet.json'
@@ -22,6 +24,7 @@ import arAuth from '../locales/ar/auth.json'
 import arDashboard from '../locales/ar/dashboard.json'
 import arTrading from '../locales/ar/trading.json'
 import arPackages from '../locales/ar/packages.json'
+import arPortfolio from '../locales/ar/portfolio.json'
 import arReferrals from '../locales/ar/referrals.json'
 import arProfile from '../locales/ar/profile.json'
 import arWallet from '../locales/ar/wallet.json'
@@ -33,6 +36,7 @@ import frAuth from '../locales/fr/auth.json'
 import frDashboard from '../locales/fr/dashboard.json'
 import frTrading from '../locales/fr/trading.json'
 import frPackages from '../locales/fr/packages.json'
+import frPortfolio from '../locales/fr/portfolio.json'
 import frReferrals from '../locales/fr/referrals.json'
 import frProfile from '../locales/fr/profile.json'
 import frWallet from '../locales/fr/wallet.json'
@@ -44,6 +48,7 @@ import deAuth from '../locales/de/auth.json'
 import deDashboard from '../locales/de/dashboard.json'
 import deTrading from '../locales/de/trading.json'
 import dePackages from '../locales/de/packages.json'
+import dePortfolio from '../locales/de/portfolio.json'
 import deReferrals from '../locales/de/referrals.json'
 import deProfile from '../locales/de/profile.json'
 import deWallet from '../locales/de/wallet.json'
@@ -51,14 +56,15 @@ import deAdmin from '../locales/de/admin.json'
 
 // Build a merged translation object per locale
 const localeData: Record<string, Record<string, any>> = {
-  en: { nav: enNav, common: enCommon, auth: enAuth, dashboard: enDashboard, trading: enTrading, packages: enPackages, referrals: enReferrals, profile: enProfile, wallet: enWallet, admin: enAdmin },
-  ar: { nav: arNav, common: arCommon, auth: arAuth, dashboard: arDashboard, trading: arTrading, packages: arPackages, referrals: arReferrals, profile: arProfile, wallet: arWallet, admin: arAdmin },
-  fr: { nav: frNav, common: frCommon, auth: frAuth, dashboard: frDashboard, trading: frTrading, packages: frPackages, referrals: frReferrals, profile: frProfile, wallet: frWallet, admin: frAdmin },
-  de: { nav: deNav, common: deCommon, auth: deAuth, dashboard: deDashboard, trading: deTrading, packages: dePackages, referrals: deReferrals, profile: deProfile, wallet: deWallet, admin: deAdmin },
+  en: { nav: enNav, common: enCommon, auth: enAuth, dashboard: enDashboard, trading: enTrading, packages: enPackages, portfolio: enPortfolio, referrals: enReferrals, profile: enProfile, wallet: enWallet, admin: enAdmin },
+  ar: { nav: arNav, common: arCommon, auth: arAuth, dashboard: arDashboard, trading: arTrading, packages: arPackages, portfolio: arPortfolio, referrals: arReferrals, profile: arProfile, wallet: arWallet, admin: arAdmin },
+  fr: { nav: frNav, common: frCommon, auth: frAuth, dashboard: frDashboard, trading: frTrading, packages: frPackages, portfolio: frPortfolio, referrals: frReferrals, profile: frProfile, wallet: frWallet, admin: frAdmin },
+  de: { nav: deNav, common: deCommon, auth: deAuth, dashboard: deDashboard, trading: deTrading, packages: dePackages, portfolio: dePortfolio, referrals: deReferrals, profile: deProfile, wallet: deWallet, admin: deAdmin },
 }
 
 interface LanguageContextType {
   language: Language
+  locale: string
   setLanguage: (lang: Language) => void
   t: (key: string) => string
   isRTL: boolean
@@ -119,6 +125,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   const value: LanguageContextType = {
     language,
+    locale: getIntlLocale(language),
     setLanguage: handleSetLanguage,
     t,
     isRTL: language === 'ar',

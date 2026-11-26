@@ -26,6 +26,7 @@ import {
   MessageCircle, Loader2, ShieldCheck, Info, MapPin, AlertTriangle,
 } from "lucide-react";
 import { CountrySelect } from "@/components/ui/country-select";
+import { formatDateTime } from "@/lib/format";
 
 interface ProfileClientProps {
   user: any | null;
@@ -775,7 +776,7 @@ export default function ProfileClient({ user, profile, preferences }: ProfileCli
                               </div>
                               <div>
                                 <p className="text-white text-sm font-medium">{t("wallet.deposit")}</p>
-                                <p className="text-slate-400 text-xs">{new Date(d.created_at).toLocaleString()}</p>
+                                <p className="text-slate-400 text-xs">{formatDateTime(d.created_at, language)}</p>
                               </div>
                             </div>
                             <div className="text-right">
@@ -793,7 +794,7 @@ export default function ProfileClient({ user, profile, preferences }: ProfileCli
                               </div>
                               <div>
                                 <p className="text-white text-sm font-medium">{t("wallet.withdraw")}</p>
-                                <p className="text-slate-400 text-xs">{new Date(w.created_at).toLocaleString()}</p>
+                                <p className="text-slate-400 text-xs">{formatDateTime(w.created_at, language)}</p>
                               </div>
                             </div>
                             <div className="text-right">
@@ -811,7 +812,7 @@ export default function ProfileClient({ user, profile, preferences }: ProfileCli
                               </div>
                               <div>
                                 <p className="text-white text-sm font-medium">{tr.asset} · {tr.type}</p>
-                                <p className="text-slate-400 text-xs">{new Date(tr.created_at).toLocaleString()}</p>
+                                <p className="text-slate-400 text-xs">{formatDateTime(tr.created_at, language)}</p>
                               </div>
                             </div>
                             <div className="text-right">

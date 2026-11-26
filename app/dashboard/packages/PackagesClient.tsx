@@ -25,13 +25,10 @@ import { useToast } from "@/hooks/use-toast"
 import { supabase } from "@/lib/supabase/client"
 import { processReferralCommissions } from "@/lib/actions/commissions"
 import { useLanguage } from "@/contexts/language-context"
+import { formatCurrency } from "@/lib/format"
 
-function formatUSD(n: number) {
-  return n.toLocaleString(undefined, {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 2,
-  })
+function formatUSD(n: number, lang?: string) {
+  return formatCurrency(n, lang, 2)
 }
 
 /** Format milliseconds into "Xd Xh Xm Xs" */
@@ -48,7 +45,7 @@ function formatCountdown(ms: number): string {
 
 export default function PackagesClient({ userId }: { userId: string }) {
   const { toast } = useToast()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [wallet, setWallet] = useState<number>(0)
   const [packages, setPackages] = useState<any[]>([])
   const [investments, setInvestments] = useState<any[]>([])
@@ -186,7 +183,7 @@ export default function PackagesClient({ userId }: { userId: string }) {
   // ─── Investment Card with daily profit display ───────────────────────────────
   function InvestmentCard({ inv }: { inv: any }) {
     const [now, setNow] = useState(Date.now())
-    const { t } = useLanguage()
+    const { t, language: cardLang } = useLanguage()
 
     // Tick every second
     useEffect(() => {
@@ -224,7 +221,7 @@ export default function PackagesClient({ userId }: { userId: string }) {
             <div>
               <h3 className="text-white font-semibold">{translateDynamic(pkg?.title)}</h3>
               <p className="text-sm text-muted-foreground mt-0.5">
-                {t("common.amount")} {formatUSD(amount)} &bull; {t("packages.dailyRoi")} {roiDaily}% &bull;{" "}
+                {t("common.amount")} {formatUSD(amount, cardLang)} &bull; {t("packages.dailyRoi")} {roiDaily}% &bull;{" "}
                 {t("packages.duration")} {durationDays} {t("packages.days")}
               </p>
             </div>
@@ -254,11 +251,11 @@ export default function PackagesClient({ userId }: { userId: string }) {
           <div className="grid grid-cols-3 gap-2">
             <div className="text-center p-2 rounded-lg bg-background/10">
               <p className="text-xs text-muted-foreground">{t("packages.profitCredited")}</p>
-              <p className="text-sm font-bold text-green-400">{formatUSD(totalProfitCredited)}</p>
+              <p className="text-sm font-bold text-green-400">{formatUSD(totalProfitCredited, cardLang)}</p>
             </div>
             <div className="text-center p-2 rounded-lg bg-background/10">
               <p className="text-xs text-muted-foreground">{t("packages.dailyProfit")}</p>
-              <p className="text-sm font-bold text-blue-400">+{formatUSD(dailyProfit)}</p>
+              <p className="text-sm font-bold text-blue-400">+{formatUSD(dailyProfit, cardLang)}</p>
             </div>
             <div className="text-center p-2 rounded-lg bg-background/10">
               <p className="text-xs text-muted-foreground">{t("packages.daysCredited")}</p>
@@ -312,7 +309,7 @@ export default function PackagesClient({ userId }: { userId: string }) {
             <div className="flex items-center gap-2 p-3 rounded-lg bg-green-500/10 border border-green-500/20">
               <CheckCircle2 className="h-4 w-4 text-green-400 shrink-0" />
               <span className="text-xs text-green-300">
-                {t("packages.principalReturned").replace("{amount}", formatUSD(amount))}
+                {t("packages.principalReturned").replace("{amount}", formatUSD(amount, cardLang))}
               </span>
             </div>
           )}
@@ -344,7 +341,7 @@ export default function PackagesClient({ userId }: { userId: string }) {
             <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <p className="text-sm text-muted-foreground">{t("dashboard.availableBalance")}</p>
-                <p className="text-3xl font-bold text-white">{formatUSD(wallet)}</p>
+                <p className="text-3xl font-bold text-white">{formatUSD(wallet, language)}</p>
               </div>
               <div className="text-xs text-muted-foreground flex items-start sm:items-center gap-2 max-w-sm">
                 <Info className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
@@ -372,7 +369,8 @@ export default function PackagesClient({ userId }: { userId: string }) {
                 <div className="text-center p-4 rounded-lg bg-background/10">
                   <p className="text-2xl font-bold text-green-400">
                     {formatUSD(
-                      investments.reduce((s, i) => s + Number(i.total_profit_credited ?? i.profit ?? 0), 0)
+                      investments.reduce((s, i) => s + Number(i.total_profit_credited ?? i.profit ?? 0), 0),
+                      language
                     )}
                   </p>
                   <p className="text-sm text-muted-foreground">{t("packages.totalEarnings")}</p>
@@ -470,7 +468,7 @@ export default function PackagesClient({ userId }: { userId: string }) {
                               <DollarSign className="h-4 w-4 text-green-400" />
                               <div>
                                 <p className="text-white font-medium">
-                                  {formatUSD(pkg.min_investment)} - {formatUSD(pkg.max_investment)}
+                                  {formatUSD(pkg.min_investment, language)} - {formatUSD(pkg.max_investment, language)}
                                 </p>
                                 <p className="text-muted-foreground text-xs">{t("packages.investmentRange")}</p>
                               </div>
@@ -506,10 +504,10 @@ export default function PackagesClient({ userId }: { userId: string }) {
                             )}
                             <div className="flex justify-between text-xs text-slate-500">
                               <span>
-                                {t("packages.minLabel")} {formatUSD(min)}
+                                {t("packages.minLabel")} {formatUSD(min, language)}
                               </span>
                               <span>
-                                {t("packages.maxLabel")} {formatUSD(max)}
+                                {t("packages.maxLabel")} {formatUSD(max, language)}
                               </span>
                             </div>
                           </div>
@@ -524,13 +522,13 @@ export default function PackagesClient({ userId }: { userId: string }) {
                               <div className="flex justify-between">
                                 <span className="text-slate-400 text-xs">{t("packages.dailyProfit")}</span>
                                 <span className="text-white text-xs font-medium">
-                                  +{formatUSD((amt * roiDaily) / 100)}
+                                  +{formatUSD((amt * roiDaily) / 100, language)}
                                 </span>
                               </div>
                               <div className="flex justify-between">
                                 <span className="text-slate-400 text-xs">{t("packages.totalProfit")}</span>
                                 <span className="text-green-400 text-xs font-medium">
-                                  +{formatUSD(projectedProfit)}
+                                  +{formatUSD(projectedProfit, language)}
                                 </span>
                               </div>
                             </div>
@@ -538,7 +536,7 @@ export default function PackagesClient({ userId }: { userId: string }) {
                               <span className="text-slate-300 text-xs">
                                 {t("packages.principalReturnedAt").replace("{n}", durationDays.toString())}
                               </span>
-                              <span className="text-blue-400 font-bold text-sm">{formatUSD(amt)}</span>
+                              <span className="text-blue-400 font-bold text-sm">{formatUSD(amt, language)}</span>
                             </div>
                           </div>
 

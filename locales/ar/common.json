@@ -47,5 +47,11 @@
   "statusLabel": "الحالة",
   "youStar": "أنت 🌟",
   "rankLabel": "المرتبة #{n}",
-  "referralsCount": "{n} إحالة"
+  "referralsCount": "{n} إحالة",
+  "sending": "جارٍ الإرسال...",
+  "noActivityYet": "لا يوجد نشاط بعد",
+  "copy": "نسخ",
+  "copied": "تم النسخ!",
+  "optional": "اختياري",
+  "updated": "تم تحديث الحالة"
 }

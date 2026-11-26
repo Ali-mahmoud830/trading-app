@@ -27,6 +27,7 @@ import {
 import Link from "next/link";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/language-context";
+import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 
 type Props = { user: any; profile: any };
 
@@ -138,11 +139,10 @@ function OtpVerificationModal({ open, onClose, onSuccess, sessionId, expiresAt, 
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-white text-xl">
             <ShieldCheck className="w-6 h-6 text-blue-400" />
-            Email Security Verification
+            {t("wallet.emailOtpModalTitle")}
           </DialogTitle>
           <DialogDescription className="text-slate-400">
-            A 6-digit code was sent to your Gmail to confirm withdrawal of{" "}
-            <strong className="text-white">${amount.toFixed(2)}</strong>.
+            {t("wallet.emailOtpModalDesc").replace("${amount}", amount.toFixed(2))}
           </DialogDescription>
         </DialogHeader>
 
@@ -201,7 +201,7 @@ function OtpVerificationModal({ open, onClose, onSuccess, sessionId, expiresAt, 
             onClick={onClose}
             disabled={isVerifying}
           >
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button
             className="bg-blue-600 hover:bg-blue-500 text-white font-semibold flex-1"
@@ -222,7 +222,7 @@ function OtpVerificationModal({ open, onClose, onSuccess, sessionId, expiresAt, 
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 export default function WithdrawClient({ user, profile }: Props) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [wallets, setWallets] = useState<WithdrawalWallet[]>([]);
   const [withdrawals, setWithdrawals] = useState<WithdrawalRequest[]>([]);
   const [selectedWalletId, setSelectedWalletId] = useState<string>("");
@@ -328,8 +328,8 @@ export default function WithdrawClient({ user, profile }: Props) {
 
   const midnightResetTime = () => {
     const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0);
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) +
-      " " + d.toLocaleDateString();
+    return formatTime(d, language, { hour: "2-digit", minute: "2-digit" }) +
+      " " + formatDate(d, language);
   };
 
   // ─── Submit Withdrawal → triggers OTP flow ───────────────────────────────
@@ -341,7 +341,7 @@ export default function WithdrawClient({ user, profile }: Props) {
     }
 
     setIsSubmitting(true);
-    const loadingToast = toast.loading("⏳ Sending verification codes…");
+    const loadingToast = toast.loading(`⏳ ${t("wallet.sendingVerificationCodes")}`);
 
     try {
       const res = await fetch("/api/withdraw/send-otp", {
@@ -454,7 +454,7 @@ export default function WithdrawClient({ user, profile }: Props) {
               <Shield className="w-4 h-4 mr-2" /> {t("wallet.sslSecured")}
             </Badge>
             <Badge variant="outline" className="text-blue-400 border-blue-400 bg-blue-400/10">
-              <ShieldCheck className="w-4 h-4 mr-2" /> 2FA Protected
+              <ShieldCheck className="w-4 h-4 mr-2" /> {t("wallet.twoFaProtected")}
             </Badge>
           </div>
         </div>
@@ -590,7 +590,7 @@ export default function WithdrawClient({ user, profile }: Props) {
                             MAX
                           </Button>
                         </div>
-                        <p className="text-xs text-muted-foreground">Min: ${minWithdrawAmount}</p>
+                        <p className="text-xs text-muted-foreground">{t("wallet.minWithdraw").replace("${min}", String(minWithdrawAmount))}</p>
                       </div>
                     </div>
 
@@ -658,7 +658,7 @@ export default function WithdrawClient({ user, profile }: Props) {
                             </Select>
                           </div>
                           <div className="space-y-2">
-                            <Label>{t("wallet.walletLabel")} (optional)</Label>
+                            <Label>{t("wallet.walletLabel")}</Label>
                             <Input placeholder={t("wallet.walletLabelPlaceholder")} value={newWallet.label} onChange={(e) => setNewWallet((p) => ({ ...p, label: e.target.value }))} />
                           </div>
                           <div className="space-y-2">
@@ -676,7 +676,7 @@ export default function WithdrawClient({ user, profile }: Props) {
                   </CardHeader>
                   <CardContent className="space-y-3">
                     {wallets.length === 0 && (
-                      <p className="text-muted-foreground text-sm text-center py-6">No wallets added yet</p>
+                      <p className="text-muted-foreground text-sm text-center py-6">{t("wallet.noWalletsYet")}</p>
                     )}
                     {wallets.map((w) => (
                       <div key={w.id} className="p-4 rounded-xl bg-background/10 border border-border/30 hover:bg-background/20 transition-colors">
@@ -696,7 +696,7 @@ export default function WithdrawClient({ user, profile }: Props) {
                               variant="ghost"
                               className="text-red-400 hover:text-red-300 hover:bg-red-500/10 p-1 h-8 w-8"
                               onClick={() => setDeleteDialog(w)}
-                              title="Delete wallet"
+                              title={t("common.delete")}
                             >
                               <Trash2 className="w-4 h-4" />
                             </Button>
@@ -728,9 +728,9 @@ export default function WithdrawClient({ user, profile }: Props) {
                     </div>
                     <p className="text-muted-foreground text-xs">
                       {(wallets.find(w => w.id === r.wallet_id)?.label || wallets.find(w => w.id === r.wallet_id)?.asset) || "—"} •{" "}
-                      {new Date(r.created_at).toLocaleString()}
+                      {formatDateTime(r.created_at, language)}
                     </p>
-                    <p className="text-muted-foreground text-xs">Net: ${Number(r.net_amount).toFixed(2)}</p>
+                    <p className="text-muted-foreground text-xs">{t("wallet.netLabel")} ${Number(r.net_amount).toFixed(2)}</p>
                   </div>
                 ))}
               </CardContent>
@@ -771,10 +771,9 @@ export default function WithdrawClient({ user, profile }: Props) {
       <Dialog open={!!deleteDialog} onOpenChange={() => setDeleteDialog(null)}>
         <DialogContent className="bg-slate-900 border-slate-700">
           <DialogHeader>
-            <DialogTitle className="text-white">Delete Wallet</DialogTitle>
+            <DialogTitle className="text-white">{t("wallet.deleteWalletTitle")}</DialogTitle>
             <DialogDescription className="text-slate-400">
-              Are you sure you want to remove <strong className="text-white">{deleteDialog?.label || deleteDialog?.asset}</strong>?
-              This action cannot be undone.
+              {t("wallet.deleteWalletConfirm").replace("{name}", deleteDialog?.label || deleteDialog?.asset || "")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">

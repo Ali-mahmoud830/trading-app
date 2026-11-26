@@ -43,5 +43,7 @@
   "alreadyEntered": "You cannot enter the same round more than once.",
   "placeTradeError": "Error placing trade",
   "tradePlacedSuccess": "Trade placed successfully!",
-  "loadingTrading": "Loading your trading..."
+  "loadingTrading": "Loading your trading...",
+  "entryWindowOpen": "Fenêtre d'entrée ouverte — le trade commence dans :",
+  "noTradesYet": "Aucun trade pour le moment."
 }

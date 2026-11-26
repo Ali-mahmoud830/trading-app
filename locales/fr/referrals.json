@@ -56,5 +56,6 @@
   "milestoneBonusHistory": "Historique des bonus d'étapes",
   "milestoneItemTitle": "Étape de {count} filleuls actifs",
   "claimedOn": "Réclamé le {date}",
-  "totalMilestoneBonuses": "Total des bonus d'étapes : ${amount}"
+  "totalMilestoneBonuses": "Total des bonus d'étapes : ${amount}",
+  "shareMessage": "Rejoignez Xspy-trader via mon lien de parrainage et commencez à gagner des profits quotidiens !"
 }

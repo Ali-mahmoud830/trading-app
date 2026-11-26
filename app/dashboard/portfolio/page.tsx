@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 import { supabase } from "@/lib/supabase/client";
+import { formatDateTime, formatNumber, getIntlLocale } from "@/lib/format";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer,
@@ -59,7 +60,7 @@ function classifyAsset(asset: string): string {
 }
 
 export default function PortfolioPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [activeTab, setActiveTab] = useState("overview");
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
@@ -97,11 +98,12 @@ export default function PortfolioPage() {
 
   // ─── Chart data (memoized) ──────────────────────────────────────────────
   const chartData = useMemo(() => {
+    const intlLocale = getIntlLocale(language);
     const days: { name: string; profit: number; loss: number; net: number }[] = [];
     for (let i = 6; i >= 0; i--) {
       const date = new Date();
       date.setDate(date.getDate() - i);
-      const dayStr = date.toLocaleDateString("en-US", { weekday: "short" });
+      const dayStr = date.toLocaleDateString(intlLocale, { weekday: "short" });
       const dayTrades = trades.filter((t) => {
         const d = new Date(t.created_at);
         return d.toDateString() === date.toDateString();
@@ -111,14 +113,15 @@ export default function PortfolioPage() {
       days.push({ name: dayStr, profit: +profit.toFixed(2), loss: +loss.toFixed(2), net: +(profit - loss).toFixed(2) });
     }
     return days;
-  }, [trades]);
+  }, [trades, language]);
 
   const monthlyData = useMemo(() => {
+    const intlLocale = getIntlLocale(language);
     const months: { name: string; pnl: number }[] = [];
     for (let i = 5; i >= 0; i--) {
       const date = new Date();
       date.setMonth(date.getMonth() - i);
-      const monthName = date.toLocaleDateString("en-US", { month: "short" });
+      const monthName = date.toLocaleDateString(intlLocale, { month: "short" });
       const monthTrades = trades.filter((t) => {
         const d = new Date(t.created_at);
         return d.getMonth() === date.getMonth() && d.getFullYear() === date.getFullYear();
@@ -128,7 +131,7 @@ export default function PortfolioPage() {
       months.push({ name: monthName, pnl: +(profit - loss).toFixed(2) });
     }
     return months;
-  }, [trades]);
+  }, [trades, language]);
 
   const assetAllocation = useMemo(() => {
     const assetMap: Record<string, number> = {};
@@ -282,7 +285,7 @@ export default function PortfolioPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-muted-foreground text-sm">{t("dashboard.totalBalance")}</p>
-                  <p className="text-2xl font-bold text-white">${balance.toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
+                  <p className="text-2xl font-bold text-white">${formatNumber(balance, language, { maximumFractionDigits: 2 })}</p>
                 </div>
                 <div className="w-12 h-12 bg-blue-500/20 rounded-lg flex items-center justify-center">
                   <DollarSign className="w-6 h-6 text-blue-400" />
@@ -373,7 +376,7 @@ export default function PortfolioPage() {
                       </div>
                       <div className="flex items-center space-x-3">
                         <Progress value={item.percentage} className="flex-1" />
-                        <span className="text-white font-semibold text-sm">${item.amount.toLocaleString()}</span>
+                        <span className="text-white font-semibold text-sm">${formatNumber(item.amount, language)}</span>
                       </div>
                     </div>
                   ))}
@@ -438,7 +441,7 @@ export default function PortfolioPage() {
                             <div>
                               <h3 className="text-white font-semibold">{inv.investment_packages?.title}</h3>
                               <p className="text-muted-foreground text-sm">
-                                ${Number(inv.amount).toLocaleString()} · {roiDaily}%/day · {durationDays} days
+                                ${formatNumber(Number(inv.amount), language)} · {roiDaily}%/day · {durationDays} days
                               </p>
                             </div>
                             <div className="text-right">
@@ -493,7 +496,7 @@ export default function PortfolioPage() {
                                 </Badge>
                               </div>
                               <p className="text-muted-foreground text-sm">
-                                {new Date(trade.created_at).toLocaleString()}
+                                {formatDateTime(trade.created_at, language)}
                               </p>
                             </div>
                           </div>
