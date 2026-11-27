@@ -142,7 +142,7 @@ function OtpVerificationModal({ open, onClose, onSuccess, sessionId, expiresAt, 
             {t("wallet.emailOtpModalTitle")}
           </DialogTitle>
           <DialogDescription className="text-slate-400">
-            {t("wallet.emailOtpModalDesc").replace("${amount}", amount.toFixed(2))}
+            {t("wallet.emailOtpModalDesc").replace("{amount}", amount.toFixed(2))}
           </DialogDescription>
         </DialogHeader>
 
@@ -337,7 +337,7 @@ export default function WithdrawClient({ user, profile }: Props) {
     const amt = Number(amount);
     if (!withdrawEnabled) { toast.error(`🚫 ${t("wallet.withdrawalsDisabled")}`); return; }
     if (!selectedWallet || !amount || isNaN(amt) || amt < minWithdrawAmount) {
-      toast.warning(`⚠️ ${t("wallet.amountMinLabel").replace("{min}", String(minWithdrawAmount))}`); return;
+      toast.warning(`⚠️ ${t("wallet.selectWalletWarning").replace("{min}", String(minWithdrawAmount))}`); return;
     }
 
     setIsSubmitting(true);
@@ -590,7 +590,7 @@ export default function WithdrawClient({ user, profile }: Props) {
                             MAX
                           </Button>
                         </div>
-                        <p className="text-xs text-muted-foreground">{t("wallet.minWithdraw").replace("${min}", String(minWithdrawAmount))}</p>
+                        <p className="text-xs text-muted-foreground">{t("wallet.minWithdraw").replace("{min}", String(minWithdrawAmount))}</p>
                       </div>
                     </div>
 

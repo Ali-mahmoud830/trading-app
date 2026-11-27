@@ -190,7 +190,7 @@ function MilestoneCard({
           {claiming ? (
             <><Clock className="w-3.5 h-3.5 mr-1.5 animate-spin" />{t("referrals.claimingBtn") || "Claiming..."}</>
           ) : (
-            <><Gift className="w-3.5 h-3.5 mr-1.5" />{(t("referrals.claimMilestoneBtn") || "Claim ${reward} Reward").replace("${reward}", milestone.reward.toString())}</>
+            <><Gift className="w-3.5 h-3.5 mr-1.5" />{(t("referrals.claimMilestoneBtn") || "Claim ${reward} Reward").replace("{reward}", milestone.reward.toString())}</>
           )}
         </Button>
       )}

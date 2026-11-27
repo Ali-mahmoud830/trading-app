@@ -379,7 +379,7 @@ export default function InstantDepositClient({
                       {t("wallet.enterDepositAmount") || "Deposit Amount (USDT)"}
                     </label>
                     <span className="text-[11px] text-slate-400">
-                      {t("wallet.minDepositAmountNotice")?.replace("${min}", String(minDeposit)) ||
+                      {t("wallet.minDepositAmountNotice")?.replace("{min}", String(minDeposit)) ||
                         `Min: $${minDeposit}`}
                     </span>
                   </div>
