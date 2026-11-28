@@ -205,40 +205,49 @@ export default function DepositClient({ user, profile, initialSettings, initialW
   const formDisabled = !isEnabled || isProcessing;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-6 pb-20" translate="no">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-4 sm:p-6 pb-24" translate="no">
       <div className="max-w-5xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
           <div>
-            <h1 className="text-3xl font-bold text-white">{t("wallet.depositTitle")}</h1>
-            <p className="text-blue-200 mt-1">{t("wallet.depositSubtitle")}</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-white">{t("wallet.depositTitle")}</h1>
+            <p className="text-sm text-blue-200 mt-1">{t("wallet.depositSubtitle")}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="px-4 py-2 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center gap-2">
-              <span className="text-blue-300 text-sm">{t("common.balance")}</span>
-              <span className="text-white font-bold">${liveBalance.toFixed(2)}</span>
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto shrink-0">
+            <div className="px-3.5 py-2 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center gap-2">
+              <span className="text-blue-300 text-xs sm:text-sm">{t("common.balance")}</span>
+              <span className="text-white font-bold font-mono">${liveBalance.toFixed(2)}</span>
             </div>
             <Badge variant="outline" className="text-green-400 border-green-400 bg-green-400/10">
-              <CheckCircle2 className="w-4 h-4 mr-2" /> {t("wallet.secureAndManual")}
+              <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> {t("wallet.secureAndManual")}
             </Badge>
+            <Link href="/dashboard" className="shrink-0">
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-slate-700 text-slate-300 hover:bg-slate-800 bg-transparent text-xs whitespace-nowrap h-9 px-3"
+              >
+                ← {t("nav.dashboard") || "Dashboard"}
+              </Button>
+            </Link>
           </div>
         </div>
 
         {/* Tab Switcher: Instant Automated vs Manual */}
-        <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-800/70 border border-slate-700/60 max-w-md mx-auto">
+        <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-slate-800/80 border border-slate-700/70 w-full max-w-xl mx-auto shadow-lg">
           <Link
             href="/dashboard/instant-deposit"
-            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-slate-300 hover:text-white hover:bg-slate-700/50 font-medium text-xs transition-all cursor-pointer"
+            className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-4 rounded-xl text-slate-300 hover:text-white hover:bg-slate-700/50 font-semibold text-xs sm:text-sm text-center leading-tight min-h-[2.75rem] transition-all cursor-pointer"
           >
-            <Zap className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400" />
-            <span>{t("wallet.tabInstant") || "Instant Automated"}</span>
+            <Zap className="w-4 h-4 shrink-0 text-yellow-400 fill-yellow-400" />
+            <span>{t("wallet.tabInstant") || "Instant Automated Deposit"}</span>
           </Link>
           <button
             type="button"
-            className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-blue-600 text-white font-medium text-xs shadow-md transition-all cursor-default"
+            className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-4 rounded-xl bg-blue-600 text-white font-semibold text-xs sm:text-sm text-center leading-tight min-h-[2.75rem] shadow-md transition-all cursor-default"
           >
-            <FileText className="w-3.5 h-3.5 text-white" />
-            <span>{t("wallet.tabManual") || "Manual Deposit"}</span>
+            <FileText className="w-4 h-4 shrink-0 text-white" />
+            <span>{t("wallet.tabManual") || "Manual Deposit & Proof"}</span>
           </button>
         </div>
 
@@ -256,7 +265,7 @@ export default function DepositClient({ user, profile, initialSettings, initialW
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Form */}
           <div className="lg:col-span-2 space-y-6">
-            <fieldset disabled={formDisabled} className={formDisabled ? "opacity-50 pointer-events-none" : ""}>
+            <fieldset disabled={formDisabled} className={formDisabled ? "space-y-6 opacity-50 pointer-events-none" : "space-y-6"}>
               <Card className="trading-card">
                 <CardHeader>
                   <CardTitle className="text-white">{t("wallet.selectWalletStep")}</CardTitle>
@@ -361,7 +370,7 @@ export default function DepositClient({ user, profile, initialSettings, initialW
 
                   <Button
                     onClick={createPayment}
-                    className="w-full h-12 font-semibold text-base bg-green-600 hover:bg-green-700"
+                    className="w-full min-h-[3rem] h-auto py-3 px-4 whitespace-normal text-center leading-tight font-semibold text-base bg-green-600 hover:bg-green-700"
                     disabled={formDisabled || !screenshot || !amount}
                   >
                     {isProcessing

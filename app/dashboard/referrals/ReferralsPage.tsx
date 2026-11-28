@@ -346,7 +346,9 @@ export default function ReferralsPage({
           <StatCard title={t("referrals.depositEarnings")} value={stats.depositEarnings} icon={<DollarSign className="w-5 h-5" />} color="yellow" />
           <StatCard title={t("referrals.tradingEarnings")} value={stats.tradeEarnings} icon={<TrendingUp className="w-5 h-5" />} color="purple" />
           <StatCard title={t("referrals.packageEarnings")} value={stats.packageEarnings} icon={<Package className="w-5 h-5" />} color="teal" />
-          <StatCard title={t("referrals.totalEarnings")} value={stats.totalEarnings} icon={<BarChart3 className="w-5 h-5" />} color="green" />
+          <div className="col-span-2 md:col-span-1">
+            <StatCard title={t("referrals.totalEarnings")} value={stats.totalEarnings} icon={<BarChart3 className="w-5 h-5" />} color="green" />
+          </div>
         </div>
 
         {/* ── MILESTONE REWARDS ── */}

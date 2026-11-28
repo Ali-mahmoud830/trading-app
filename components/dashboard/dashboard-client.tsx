@@ -285,18 +285,19 @@ export default function DashboardClient({
   // ------------------ UI ------------------
   return (
     <div
-      className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-6 pb-24"
+      className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-4 sm:p-6 pb-24"
       translate="no"
       data-react-protected
     >
-      <div className="max-w-7xl mx-auto space-y-8">
+      <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
         {/* Welcome Header */}
-        <div className="flex items-start justify-between" translate="no">
-          <div className="text-center space-y-2 flex-1">
-            <h1 className="text-3xl font-bold text-white">
+        <div className="flex items-start justify-between gap-3" translate="no">
+          <div className="w-9 shrink-0 hidden sm:block" aria-hidden="true" />
+          <div className="text-center space-y-1.5 sm:space-y-2 flex-1 min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-bold text-white break-words">
               {t('dashboard.welcomeBackUser').replace('{name}', userName)}
             </h1>
-            <p className="text-blue-200">
+            <p className="text-sm sm:text-base text-blue-200">
               {t('dashboard.overviewSubtitle')}
             </p>
           </div>
@@ -328,7 +329,7 @@ export default function DashboardClient({
               <h2 className="text-white font-bold text-xl mb-1">{t('dashboard.onboardingTitle') || "🚀 Welcome to XSpy Trader!"}</h2>
               <p className="text-blue-200 text-sm">{t('dashboard.onboardingDesc') || "Get started by making your first deposit. Funds appear instantly after admin approval."}</p>
             </div>
-            <div className="flex gap-3 shrink-0">
+            <div className="flex flex-wrap gap-3 shrink-0">
               <Link href="/dashboard/deposit">
                 <Button className="bg-blue-600 hover:bg-blue-700 text-white">
                   <CreditCard className="w-4 h-4 mr-2" /> {t('dashboard.makeDepositBtn') || "Make a Deposit"}
@@ -345,7 +346,7 @@ export default function DashboardClient({
 
         {/* Stats Cards */}
         <div
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
+          className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6"
           translate="no"
         >
           {/* Total Balance */}
@@ -535,7 +536,7 @@ export default function DashboardClient({
                           : t('common.pending')}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
                     <span>{t('common.amount')}: ${Number(trade.amount ?? 0).toFixed(2)}</span>
                     <span>{t('packages.roi')}: {trade.roi_percentage ?? 0}%</span>
                     <span>
@@ -631,44 +632,44 @@ export default function DashboardClient({
             <CardTitle className="text-white">{t('dashboard.quickActions')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-              <Link href="/dashboard/trading">
-                <Button className="w-full h-16 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700">
-                  <div className="text-center">
-                    <TrendingUp className="w-6 h-6 mx-auto mb-1" />
-                    <span className="text-sm">{t('dashboard.buyCrypto')}</span>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
+              <Link href="/dashboard/trading" className="block">
+                <Button className="w-full h-full min-h-[4.75rem] py-3 px-2.5 whitespace-normal leading-tight rounded-xl bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white shadow-md">
+                  <div className="flex flex-col items-center justify-center gap-1.5 text-center w-full">
+                    <TrendingUp className="w-5 h-5 shrink-0" />
+                    <span className="text-xs sm:text-sm font-medium">{t('dashboard.buyCrypto')}</span>
                   </div>
                 </Button>
               </Link>
-              <Link href="/dashboard/trading">
-                <Button className="w-full h-16 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700">
-                  <div className="text-center">
-                    <TrendingDown className="w-6 h-6 mx-auto mb-1" />
-                    <span className="text-sm">{t('dashboard.sellCrypto')}</span>
+              <Link href="/dashboard/trading" className="block">
+                <Button className="w-full h-full min-h-[4.75rem] py-3 px-2.5 whitespace-normal leading-tight rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white shadow-md">
+                  <div className="flex flex-col items-center justify-center gap-1.5 text-center w-full">
+                    <TrendingDown className="w-5 h-5 shrink-0" />
+                    <span className="text-xs sm:text-sm font-medium">{t('dashboard.sellCrypto')}</span>
                   </div>
                 </Button>
               </Link>
-              <Link href="/dashboard/instant-deposit">
-                <Button className="w-full h-16 bg-gradient-to-r from-amber-500 via-orange-600 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-bold shadow-lg shadow-amber-500/20">
-                  <div className="text-center">
-                    <Zap className="w-6 h-6 mx-auto mb-1 fill-current" />
-                    <span className="text-sm">{t('wallet.tabInstant') || "Instant Deposit"}</span>
+              <Link href="/dashboard/instant-deposit" className="block col-span-2 md:col-span-1">
+                <Button className="w-full h-full min-h-[4.75rem] py-3 px-3 whitespace-normal leading-tight rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-bold shadow-lg shadow-amber-500/20">
+                  <div className="flex flex-col items-center justify-center gap-1.5 text-center w-full">
+                    <Zap className="w-5 h-5 shrink-0 fill-current" />
+                    <span className="text-xs sm:text-sm font-bold leading-tight">{t('wallet.tabInstant') || "Instant Automated Deposit"}</span>
                   </div>
                 </Button>
               </Link>
-              <Link href="/dashboard/deposit">
-                <Button className="w-full h-16 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700">
-                  <div className="text-center">
-                    <CreditCard className="w-6 h-6 mx-auto mb-1" />
-                    <span className="text-sm">{t('dashboard.deposit')}</span>
+              <Link href="/dashboard/deposit" className="block">
+                <Button className="w-full h-full min-h-[4.75rem] py-3 px-2.5 whitespace-normal leading-tight rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white shadow-md">
+                  <div className="flex flex-col items-center justify-center gap-1.5 text-center w-full">
+                    <CreditCard className="w-5 h-5 shrink-0" />
+                    <span className="text-xs sm:text-sm font-medium">{t('dashboard.deposit')}</span>
                   </div>
                 </Button>
               </Link>
-              <Link href="/dashboard/withdraw">
-                <Button className="w-full h-16 bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-700 hover:to-purple-700">
-                  <div className="text-center">
-                    <DollarSign className="w-6 h-6 mx-auto mb-1" />
-                    <span className="text-sm">{t('dashboard.withdraw')}</span>
+              <Link href="/dashboard/withdraw" className="block">
+                <Button className="w-full h-full min-h-[4.75rem] py-3 px-2.5 whitespace-normal leading-tight rounded-xl bg-gradient-to-r from-purple-600 to-violet-600 hover:from-purple-700 hover:to-violet-700 text-white shadow-md">
+                  <div className="flex flex-col items-center justify-center gap-1.5 text-center w-full">
+                    <DollarSign className="w-5 h-5 shrink-0" />
+                    <span className="text-xs sm:text-sm font-medium">{t('dashboard.withdraw')}</span>
                   </div>
                 </Button>
               </Link>

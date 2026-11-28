@@ -424,21 +424,21 @@ export default function ProfileClient({ user, profile, preferences }: ProfileCli
   const isAdmin = profile?.role === "admin" || (typeof window !== "undefined" && !!localStorage.getItem("_admin_impersonating"));
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-6 pb-24" data-react-protected>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-4 sm:p-6 pb-24" data-react-protected>
       <div className="max-w-6xl mx-auto space-y-6" translate="no" data-react-protected>
 
         {/* Header */}
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between space-y-4 md:space-y-0" translate="no">
-          <div className="flex items-center space-x-4">
-            <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
-              <span className="text-white text-xl font-bold">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 shrink-0 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
+              <span className="text-white text-lg sm:text-xl font-bold">
                 {(profileData.firstName?.charAt(0) || "") + (profileData.lastName?.charAt(0) || "")}
               </span>
             </div>
-            <div>
-              <h1 className="text-2xl font-bold text-white">{profileData.firstName} {profileData.lastName}</h1>
-              <p className="text-blue-200 flex items-center"><Mail className="w-4 h-4 mr-2" />{profileData.email}</p>
-              <div className="flex items-center space-x-2 mt-2">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-white truncate">{profileData.firstName} {profileData.lastName}</h1>
+              <p className="text-sm text-blue-200 flex items-center break-all"><Mail className="w-4 h-4 mr-2 shrink-0" />{profileData.email}</p>
+              <div className="flex flex-wrap items-center gap-2 mt-2">
                 <Badge variant="outline" className={[
                   isProfileComplete
                     ? "text-green-400 border-green-400 bg-green-400/10"

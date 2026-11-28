@@ -440,7 +440,7 @@ export default function WithdrawClient({ user, profile }: Props) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-6 pb-24" translate="no" data-react-protected>
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-4 sm:p-6 pb-24" translate="no" data-react-protected>
       <div className="max-w-6xl mx-auto space-y-6">
 
         {/* Header */}
@@ -610,7 +610,7 @@ export default function WithdrawClient({ user, profile }: Props) {
                     </div>
 
                     <Button
-                      className="w-full h-14 text-lg font-semibold professional-gradient disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full min-h-[3.5rem] h-auto py-3 px-4 whitespace-normal text-center leading-tight text-base sm:text-lg font-semibold professional-gradient disabled:opacity-50 disabled:cursor-not-allowed"
                       onClick={submitWithdrawal}
                       disabled={!canSubmit}
                     >
