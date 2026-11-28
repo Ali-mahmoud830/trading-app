@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/contexts/language-context";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { supabase } from "@/lib/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Zap,
   FileText,
-  Wallet,
   ArrowRight,
   ShieldCheck,
   CheckCircle2,
@@ -25,6 +24,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { InstantDepositModal } from "@/components/deposit/InstantDepositModal";
+import { WalletTopBar } from "@/components/dashboard/WalletTopBar";
 import { NexusInvoiceData, NexusNetwork } from "@/lib/nexus";
 import { toast } from "sonner";
 
@@ -152,7 +152,7 @@ export default function InstantDepositClient({
 
     if (parsedAmount < minDeposit) {
       toast.error(
-        `${t("wallet.minDepositWarning") || "Minimum deposit is $"}${minDeposit}`
+        t("wallet.minDepositWarning").replace("{min}", String(minDeposit))
       );
       return;
     }
@@ -218,49 +218,27 @@ export default function InstantDepositClient({
       translate="no"
     >
       <div className="max-w-5xl mx-auto space-y-6">
-        {/* Navigation Switcher between Instant and Manual */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
-          <div className="flex items-start gap-3 min-w-0">
-            <span className="p-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 shadow-md shrink-0 mt-0.5">
-              <Zap className="w-5 h-5 fill-current" />
-            </span>
-            <div className="min-w-0">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white flex flex-wrap items-center gap-2">
-                <span>{t("wallet.instantDepositTitle") || "Instant Crypto Deposit"}</span>
-                <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px] uppercase font-semibold shrink-0">
-                  Automated
-                </Badge>
+        {/* Top Sub-Navigation Bar */}
+        <WalletTopBar balance={liveBalance} />
+
+        {/* Page Title & Status */}
+        <div className="flex items-start gap-3.5">
+          <span className="p-2.5 rounded-xl bg-gradient-to-br from-amber-400 to-yellow-500 text-slate-950 shadow-md shadow-amber-500/20 shrink-0 mt-0.5">
+            <Zap className="w-5 h-5 fill-current" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+                {t("wallet.instantDepositTitle") || "Instant Crypto Deposit"}
               </h1>
-              <p className="text-xs text-blue-200/80 mt-0.5">
-                {t("wallet.instantDepositSubtitle") ||
-                  "Automated instant USDT deposits on TRON (TRC-20) and BNB Chain (BEP-20)"}
-              </p>
+              <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 text-[10px] uppercase tracking-wider font-semibold shrink-0">
+                Automated
+              </Badge>
             </div>
-          </div>
-
-          {/* Balance Pill */}
-          <div className="flex items-center justify-between sm:justify-end gap-3 w-full sm:w-auto shrink-0">
-            <div className="px-3.5 py-2 rounded-2xl bg-slate-800/80 border border-slate-700/80 shadow-inner flex items-center gap-2.5">
-              <Wallet className="w-4 h-4 text-blue-400 shrink-0" />
-              <div className="text-left">
-                <span className="text-[10px] text-slate-400 block uppercase tracking-wider leading-none mb-0.5">
-                  {t("dashboard.totalBalance") || "Balance"}
-                </span>
-                <span className="text-sm font-bold font-mono text-emerald-400">
-                  ${formatNumber(liveBalance, language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </span>
-              </div>
-            </div>
-
-            <Link href="/dashboard" className="shrink-0">
-              <Button
-                variant="outline"
-                size="sm"
-                className="border-slate-700 text-slate-300 hover:bg-slate-800 bg-transparent text-xs whitespace-nowrap h-9 px-3"
-              >
-                ← {t("nav.dashboard") || "Dashboard"}
-              </Button>
-            </Link>
+            <p className="text-xs sm:text-sm text-blue-200/80 mt-0.5">
+              {t("wallet.instantDepositSubtitle") ||
+                "Automated instant USDT deposits on TRON (TRC-20) and BNB Chain (BEP-20)"}
+            </p>
           </div>
         </div>
 
@@ -268,16 +246,16 @@ export default function InstantDepositClient({
         <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-slate-800/80 border border-slate-700/70 w-full max-w-xl mx-auto shadow-lg">
           <button
             type="button"
-            className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-4 rounded-xl bg-blue-600 text-white font-semibold text-xs sm:text-sm text-center leading-tight min-h-[2.75rem] shadow-md transition-all cursor-default"
+            className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-4 rounded-xl bg-blue-600 text-white font-semibold text-[11px] sm:text-sm text-center leading-tight min-h-[2.75rem] shadow-md transition-all cursor-default"
           >
-            <Zap className="w-4 h-4 shrink-0 text-yellow-300 fill-yellow-300" />
+            <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-yellow-300 fill-yellow-300" />
             <span>{t("wallet.tabInstant") || "Instant Automated Deposit"}</span>
           </button>
           <Link
             href="/dashboard/deposit"
-            className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-4 rounded-xl text-slate-300 hover:text-white hover:bg-slate-700/50 font-semibold text-xs sm:text-sm text-center leading-tight min-h-[2.75rem] transition-all cursor-pointer"
+            className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-4 rounded-xl text-slate-300 hover:text-white hover:bg-slate-700/50 font-semibold text-[11px] sm:text-sm text-center leading-tight min-h-[2.75rem] transition-all cursor-pointer"
           >
-            <FileText className="w-4 h-4 shrink-0 text-slate-400" />
+            <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-slate-400" />
             <span>{t("wallet.tabManual") || "Manual Deposit & Proof"}</span>
           </Link>
         </div>

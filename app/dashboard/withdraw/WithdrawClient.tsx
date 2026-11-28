@@ -22,12 +22,13 @@ import {
 import {
   DollarSign, Shield, Wallet, Lock, AlertCircle,
   CheckCircle2, Plus, Loader2, Trash2, Clock, UserCheck, ExternalLink,
-  Send, MessageCircle, Mail, KeyRound, ShieldCheck, Timer,
+  Send, MessageCircle, Mail, KeyRound, ShieldCheck, Timer, ArrowUpRight,
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/language-context";
 import { formatDate, formatDateTime, formatTime } from "@/lib/format";
+import { WalletTopBar } from "@/components/dashboard/WalletTopBar";
 
 type Props = { user: any; profile: any };
 
@@ -442,19 +443,26 @@ export default function WithdrawClient({ user, profile }: Props) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-4 sm:p-6 pb-24" translate="no" data-react-protected>
       <div className="max-w-6xl mx-auto space-y-6">
+        {/* Top Sub-Navigation Bar */}
+        <WalletTopBar balance={liveBalance} />
 
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold text-white">{t("wallet.withdrawTitle")}</h1>
-            <p className="text-blue-200 mt-1">{t("wallet.withdrawSubtitle")}</p>
+          <div className="flex items-start gap-3.5">
+            <span className="p-2.5 rounded-xl bg-gradient-to-br from-purple-500 to-indigo-600 text-white shadow-md shadow-purple-500/20 shrink-0 mt-0.5">
+              <ArrowUpRight className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">{t("wallet.withdrawTitle")}</h1>
+              <p className="text-xs sm:text-sm text-blue-200/80 mt-0.5">{t("wallet.withdrawSubtitle")}</p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="text-green-400 border-green-400 bg-green-400/10">
-              <Shield className="w-4 h-4 mr-2" /> {t("wallet.sslSecured")}
+            <Badge variant="outline" className="text-emerald-300 border-emerald-500/40 bg-emerald-500/15 text-[11px] font-medium">
+              <Shield className="w-3.5 h-3.5 mr-1.5" /> {t("wallet.sslSecured")}
             </Badge>
-            <Badge variant="outline" className="text-blue-400 border-blue-400 bg-blue-400/10">
-              <ShieldCheck className="w-4 h-4 mr-2" /> {t("wallet.twoFaProtected")}
+            <Badge variant="outline" className="text-blue-300 border-blue-500/40 bg-blue-500/15 text-[11px] font-medium">
+              <ShieldCheck className="w-3.5 h-3.5 mr-1.5" /> {t("wallet.twoFaProtected")}
             </Badge>
           </div>
         </div>

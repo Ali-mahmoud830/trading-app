@@ -15,12 +15,13 @@ import {
 import Link from "next/link";
 import {
   Loader2, CheckCircle2, AlertCircle, Copy, Check,
-  Upload, ZoomIn, Info, Zap, FileText,
+  Upload, ZoomIn, Info, Zap, FileText, CreditCard,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase/client";
 import { useLanguage } from "@/contexts/language-context";
 import { formatDateTime } from "@/lib/format";
+import { WalletTopBar } from "@/components/dashboard/WalletTopBar";
 
 type Network = { id: string; address: string; asset?: string | null };
 type Deposit = {
@@ -207,29 +208,26 @@ export default function DepositClient({ user, profile, initialSettings, initialW
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-4 sm:p-6 pb-24" translate="no">
       <div className="max-w-5xl mx-auto space-y-6">
+        {/* Top Sub-Navigation Bar */}
+        <WalletTopBar balance={liveBalance} />
+
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white">{t("wallet.depositTitle")}</h1>
-            <p className="text-sm text-blue-200 mt-1">{t("wallet.depositSubtitle")}</p>
-          </div>
-          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 w-full sm:w-auto shrink-0">
-            <div className="px-3.5 py-2 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center gap-2">
-              <span className="text-blue-300 text-xs sm:text-sm">{t("common.balance")}</span>
-              <span className="text-white font-bold font-mono">${liveBalance.toFixed(2)}</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3.5">
+            <span className="p-2.5 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500 text-white shadow-md shadow-blue-500/20 shrink-0 mt-0.5">
+              <CreditCard className="w-5 h-5" />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+                  {t("wallet.depositTitle")}
+                </h1>
+                <Badge variant="outline" className="text-emerald-300 border-emerald-500/40 bg-emerald-500/15 text-[11px] font-medium shrink-0">
+                  <CheckCircle2 className="w-3 h-3 mr-1" /> {t("wallet.secureAndManual")}
+                </Badge>
+              </div>
+              <p className="text-xs sm:text-sm text-blue-200/80 mt-0.5">{t("wallet.depositSubtitle")}</p>
             </div>
-            <Badge variant="outline" className="text-green-400 border-green-400 bg-green-400/10">
-              <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> {t("wallet.secureAndManual")}
-            </Badge>
-            <Link href="/dashboard" className="shrink-0">
-              <Button
-                variant="outline"
-                size="sm"
-                className="border-slate-700 text-slate-300 hover:bg-slate-800 bg-transparent text-xs whitespace-nowrap h-9 px-3"
-              >
-                ← {t("nav.dashboard") || "Dashboard"}
-              </Button>
-            </Link>
           </div>
         </div>
 
@@ -237,16 +235,16 @@ export default function DepositClient({ user, profile, initialSettings, initialW
         <div className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-slate-800/80 border border-slate-700/70 w-full max-w-xl mx-auto shadow-lg">
           <Link
             href="/dashboard/instant-deposit"
-            className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-4 rounded-xl text-slate-300 hover:text-white hover:bg-slate-700/50 font-semibold text-xs sm:text-sm text-center leading-tight min-h-[2.75rem] transition-all cursor-pointer"
+            className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-4 rounded-xl text-slate-300 hover:text-white hover:bg-slate-700/50 font-semibold text-[11px] sm:text-sm text-center leading-tight min-h-[2.75rem] transition-all cursor-pointer"
           >
-            <Zap className="w-4 h-4 shrink-0 text-yellow-400 fill-yellow-400" />
+            <Zap className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-yellow-400 fill-yellow-400" />
             <span>{t("wallet.tabInstant") || "Instant Automated Deposit"}</span>
           </Link>
           <button
             type="button"
-            className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-4 rounded-xl bg-blue-600 text-white font-semibold text-xs sm:text-sm text-center leading-tight min-h-[2.75rem] shadow-md transition-all cursor-default"
+            className="flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 sm:px-4 rounded-xl bg-blue-600 text-white font-semibold text-[11px] sm:text-sm text-center leading-tight min-h-[2.75rem] shadow-md transition-all cursor-default"
           >
-            <FileText className="w-4 h-4 shrink-0 text-white" />
+            <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 text-white" />
             <span>{t("wallet.tabManual") || "Manual Deposit & Proof"}</span>
           </button>
         </div>
