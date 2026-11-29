@@ -1,0 +1,27 @@
+1
+00:00:00,080 --> 00:00:01,770
+Welcome to XSPY Trader.
+
+2
+00:00:03,850 --> 00:00:08,824
+To cash out your profits, navigate to Withdraw Funds. Make sure your profile is completed first.
+
+3
+00:00:08,864 --> 00:00:13,909
+Open the Withdrawal Wallets tab and click Add New Wallet to save your crypto receiving address.
+
+4
+00:00:13,949 --> 00:00:19,053
+Switch back to the Withdraw tab to check your balance, the twenty-one dollar minimum, and eight percent fee.
+
+5
+00:00:19,093 --> 00:00:22,606
+Choose your saved receiving wallet from the Select Wallet dropdown menu.
+
+6
+00:00:22,646 --> 00:00:27,603
+Type your desired withdrawal amount in dollars, or click MAX to withdraw your full balance.
+
+7
+00:00:27,643 --> 00:00:33,258
+Verify your net payout in the Summary box, click Submit, and confirm with your six-digit Gmail code.

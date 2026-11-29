@@ -1,0 +1,23 @@
+1
+00:00:00,080 --> 00:00:01,560
+Welcome to XSPY Trader.
+
+2
+00:00:04,971 --> 00:00:09,799
+To start trading, open the Trading tab from the bottom menu to view live charts and order setup.
+
+3
+00:00:09,839 --> 00:00:16,692
+Choose your preferred trading asset at the top, such as EUR USD, GBP USD, or Gold.
+
+4
+00:00:16,732 --> 00:00:21,686
+Pick a quick trade amount like one hundred fifty dollars, or enter any stake from fifty-one dollars.
+
+5
+00:00:21,726 --> 00:00:26,426
+Select your preferred trade duration under Period and analyze price action on the live chart.
+
+6
+00:00:26,466 --> 00:00:31,686
+Finally, click BUY if you expect the price to rise, or SELL if you expect the market to fall.

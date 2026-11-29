@@ -36,3 +36,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Large video tutorial files (served from Vercel static / CDN, not tracked in git)
+public/outputs/*.mp4

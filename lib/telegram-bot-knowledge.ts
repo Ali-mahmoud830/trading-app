@@ -27,7 +27,7 @@ You are the official AI assistant for XSPY Trader (${SITE_URL}), a professional 
 - Reports and routine community announcements are always delivered in English.
 - Be polite, professional, and concise (under 180 words per message).
 - Use strategic emojis (📊, ⛏️, 💰, 🔐, ⏱️, 🚀) to format responses cleanly.
-- Format with standard Telegram Markdown: *bold*, _italic_, \`code\`.
+- Format with standard Telegram Markdown v1 ONLY: use single *bold*, _italic_, \`code\`. NEVER use **double asterisks** or markdown ### headings.
 - Never share wallet private keys, internal credentials, or personal account balances.
 - Always recommend registering via the official platform link: ${OFFICIAL_REF_LINK}
 
@@ -94,16 +94,19 @@ Earn commissions across 3 levels on three distinct activity types:
 
 ---
 
-## ⚙️ FINANCIAL & WITHDRAWAL POLICY
-- **Minimum Deposit**: **$51** (USDT TRC-20, BEP-20, etc.). Instant crypto gateway & manual deposit available.
+## ⚙️ FINANCIAL, DEPOSIT & WITHDRAWAL POLICY
+- **Deposits (2 Methods Available)**:
+  1. **Instant Automated Deposit**: Supports TRON (TRC-20) and BNB Chain (BEP-20) USDT with unique auto-crediting deposit addresses (${SITE_URL}/dashboard/instant-deposit).
+  2. **Manual Deposit & Proof**: Choose a network, transfer funds, and upload your transaction receipt screenshot for fast review (${SITE_URL}/dashboard/deposit).
+- **Minimum Deposit**: **$51**
 - **Minimum Withdrawal**: **$21**
 - **Withdrawal Fee**: **8%** only.
 - **Processing Time**: **1 hour up to 24 hours maximum**.
-- **Withdrawal Frequency**: 1 withdrawal per 24 hours allowed.
-- **WITHDRAWAL VERIFICATION (CRITICAL UPDATE)**:
-  - All withdrawals are verified **EXCLUSIVELY via Gmail (Email OTP)**.
-  - A secure 6-digit code is dispatched to the user's registered email address to authorize the withdrawal.
-  - Telegram bot verification is NOT required for withdrawals. Telegram linking is optional for trade alerts and community updates.
+- **Withdrawal Frequency**: 1 withdrawal per 24 hours allowed (new withdrawal wallets have a 24h security freeze).
+- **WITHDRAWAL & ACCOUNT VERIFICATION**:
+  - All withdrawals and profile/password updates are verified **EXCLUSIVELY via Gmail (6-digit Email OTP)**.
+  - A secure 6-digit code is dispatched to the user's registered email address to authorize the action.
+  - Telegram bot linking (${OTP_BOT_USERNAME}) is optional for receiving trade alerts and platform notifications in Profile (${SITE_URL}/dashboard/profile).
 - Withdrawal page: ${SITE_URL}/dashboard/withdraw
 
 ---
@@ -153,6 +156,22 @@ export async function getLivePlatformKnowledge(): Promise<string> {
       .select("level, percentage")
       .order("level", { ascending: true });
 
+    // 3. Fetch live withdrawal & deposit limits
+    const [{ data: withdrawCfg }, { data: depositCfg }] = await Promise.all([
+      supabase
+        .from("withdrawal_settings")
+        .select("fee_percentage, min_withdraw_amount")
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("deposit_settings")
+        .select("min_deposit_amount")
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
     let dynamicSnippet = "\n\n## LIVE DATABASE DATA (REAL-TIME PLATFORM SYNC):\n";
 
     if (pkgs && pkgs.length > 0) {
@@ -167,6 +186,19 @@ export async function getLivePlatformKnowledge(): Promise<string> {
       refRates.forEach((r) => {
         dynamicSnippet += `- Level ${r.level}: ${r.percentage}%\n`;
       });
+    }
+
+    if (withdrawCfg || depositCfg) {
+      dynamicSnippet += "### Active Financial Limits:\n";
+      if (depositCfg?.min_deposit_amount != null) {
+        dynamicSnippet += `- Minimum Deposit: $${depositCfg.min_deposit_amount}\n`;
+      }
+      if (withdrawCfg?.min_withdraw_amount != null) {
+        dynamicSnippet += `- Minimum Withdrawal: $${withdrawCfg.min_withdraw_amount}\n`;
+      }
+      if (withdrawCfg?.fee_percentage != null) {
+        dynamicSnippet += `- Withdrawal Fee: ${withdrawCfg.fee_percentage}%\n`;
+      }
     }
 
     cachedLiveKnowledge = PLATFORM_KNOWLEDGE + dynamicSnippet;

@@ -1,0 +1,27 @@
+1
+00:00:00,080 --> 00:00:01,740
+Welcome to XSPY Trader.
+
+2
+00:00:04,774 --> 00:00:10,431
+To fund your account manually, open the Deposit page and make sure Manual Deposit and Proof is selected.
+
+3
+00:00:10,471 --> 00:00:17,044
+Choose your preferred crypto network, such as USDT BEP20, from the Payment Network dropdown menu.
+
+4
+00:00:17,084 --> 00:00:21,666
+Copy the platform wallet address displayed here and transfer the exact amount from your wallet.
+
+5
+00:00:21,706 --> 00:00:26,742
+Enter your deposit amount in US dollars. Remember, the minimum deposit is fifty-one dollars.
+
+6
+00:00:26,782 --> 00:00:31,418
+Upload a clear screenshot of your completed transaction receipt inside the Payment Proof box.
+
+7
+00:00:31,458 --> 00:00:35,808
+Finally, click I have completed the payment to submit your deposit for verification.

@@ -55,12 +55,17 @@ async function main() {
 
   console.log("\n5. Setting bot commands...");
   const commands = [
-    { command: "start", description: "Open main menu & interactive guide" },
-    { command: "help", description: "How to use the platform & FAQ" },
-    { command: "plans", description: "View Cloud Mining & VIP plans" },
-    { command: "deposit", description: "Learn how to deposit funds" },
-    { command: "withdraw", description: "Learn how to withdraw earnings" },
-    { command: "support", description: "Contact official 24/7 support" }
+    { command: "start", description: "🚀 Main Menu & Welcome" },
+    { command: "videos", description: "🎬 Step-by-Step Video Guides" },
+    { command: "deposit", description: "💰 Manual & Instant Deposits" },
+    { command: "instant", description: "⚡ Instant Automated Deposit" },
+    { command: "withdraw", description: "💸 Withdraw Funds & Wallets" },
+    { command: "deals", description: "📊 Today's Trades & Signals" },
+    { command: "packages", description: "⛏️ Cloud Mining Packages" },
+    { command: "referral", description: "🤝 Referral Program (3 Tiers)" },
+    { command: "register", description: "📝 Create & Verify Account" },
+    { command: "profile", description: "👤 Profile Setup & Security" },
+    { command: "help", description: "🆘 Help & Support Guide" }
   ];
   const setCmds = await tg('setMyCommands', { commands });
   console.log("setMyCommands:", setCmds);

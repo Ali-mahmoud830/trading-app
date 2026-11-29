@@ -1,0 +1,23 @@
+1
+00:00:00,080 --> 00:00:01,770
+Welcome to XSPY Trader.
+
+2
+00:00:04,144 --> 00:00:08,941
+To earn automated daily returns, open the Packages tab from the bottom navigation menu.
+
+3
+00:00:08,981 --> 00:00:14,847
+Browse available plans like Pro Trader, DeFi Yield Master, and Crypto Starter with their daily rates.
+
+4
+00:00:14,887 --> 00:00:19,255
+Enter your investment amount within the package range, or adjust the slider right below it.
+
+5
+00:00:19,295 --> 00:00:24,110
+Review the Profit Calculator to see your daily payout, total profit, and principal return date.
+
+6
+00:00:24,150 --> 00:00:29,788
+Finally, click Activate Package to start earning automated daily profits every twenty-four hours.

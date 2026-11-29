@@ -1,0 +1,39 @@
+1
+00:00:00,080 --> 00:00:01,720
+Welcome to XSPY Trader.
+
+2
+00:00:04,979 --> 00:00:10,689
+Open your Profile tab to complete your identity details, manage security, and review account activity.
+
+3
+00:00:10,729 --> 00:00:15,184
+Click Edit Profile on the top right to unlock all your personal information fields.
+
+4
+00:00:15,224 --> 00:00:19,017
+Confirm your first name and enter your real last name matching your ID.
+
+5
+00:00:19,057 --> 00:00:22,640
+Enter your Philippine phone number and select Philippines under Country.
+
+6
+00:00:22,680 --> 00:00:26,357
+Fill in your Philippine city, such as Manila, along with your street address.
+
+7
+00:00:26,397 --> 00:00:31,404
+Enter your exact postal zip code, like 1200, matching your residence details.
+
+8
+00:00:31,444 --> 00:00:37,300
+Add your numeric Telegram Chat ID for alerts, then click Save Changes and verify with your Gmail code.
+
+9
+00:00:37,340 --> 00:00:44,067
+Switch to the Security tab to update your password using your current password, new password, and Gmail code.
+
+10
+00:00:44,107 --> 00:00:50,007
+Finally, open the Activity tab to track all financial events including deposits, trades, and withdrawals.

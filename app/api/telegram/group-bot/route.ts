@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import {
-  PLATFORM_KNOWLEDGE,
   SITE_URL,
   OFFICIAL_REF_LINK,
   getLivePlatformKnowledge,
 } from "@/lib/telegram-bot-knowledge";
+import { getGroupBotToken } from "@/lib/telegram-tokens";
+import {
+  TUTORIAL_VIDEOS,
+  VideoTopic,
+  detectVideoTopic,
+  sendTutorialVideo,
+} from "@/lib/telegram-tutorial-videos";
 
 // ─── Admin Supabase Client ────────────────────────────────────────────────────
 const adminClient = createClient(
@@ -14,9 +20,8 @@ const adminClient = createClient(
   { auth: { persistSession: false } }
 );
 
-import { getGroupBotToken } from "@/lib/telegram-tokens";
-
 const BOT_TOKEN = getGroupBotToken();
+const BOT_ID = Number(BOT_TOKEN.split(":")[0]) || 8255653698;
 const OTP_BOT_USERNAME = "@XSpyTraderOtp_bot";
 const GEMINI_API_KEY = (
   process.env.GEMINI_API_KEY ||
@@ -42,15 +47,16 @@ export async function GET() {
   await registerBotCommands().catch(() => {});
   return NextResponse.json({
     status: "ok",
-    bot: "XSpyAIBot (Group Bot)",
+    bot: "XSpyAIBot (Group & Q&A Bot)",
     hasBotToken: !!BOT_TOKEN,
     botTokenPrefix: BOT_TOKEN ? BOT_TOKEN.substring(0, 10) + "..." : "NOT SET",
     hasGeminiKey: !!GEMINI_API_KEY,
     geminiKeyPrefix: GEMINI_API_KEY
       ? GEMINI_API_KEY.substring(0, 10) + "..."
       : "NOT SET",
-    model: "gemini-flash-latest",
-    version: "v9",
+    model: "gemini-2.0-flash",
+    version: "v10-video-tutorials",
+    tutorialVideos: Object.keys(TUTORIAL_VIDEOS),
     commandsRegistered: true,
   });
 }
@@ -63,7 +69,6 @@ const ALLOWED_DOMAINS = [
   "xspytrader",
   "t.me/xspytraderbot",
   "t.me/xspytraderotp_bot",
-  "t.me/xspytraderbot",
   "t.me/xspy_ai_bot",
   "t.me/xspyaibot",
 ];
@@ -159,6 +164,24 @@ function containsImpersonationAttempt(text: string): boolean {
   return impersonationTriggers.some((trigger) => lower.includes(trigger));
 }
 
+// ─── Telegram Markdown v1 Sanitizer ───────────────────────────────────────────
+function escapeMarkdownV1Name(text: string): string {
+  return (text || "Member").replace(/([*_`\[\]])/g, "\\$1");
+}
+
+function sanitizeTelegramMarkdown(text: string): string {
+  return (text || "")
+    // Convert CommonMark **bold** to Telegram Markdown v1 *bold*
+    .replace(/\*\*([^*\n]+?)\*\*/g, "*$1*")
+    // Convert Markdown headings (### Title) to bold lines
+    .replace(/^#{1,6}\s+(.+)$/gm, "*$1*")
+    // Prevent unescaped underscores inside @mentions (e.g. @XSpyTraderOtp_bot) from breaking Markdown v1
+    .replace(/(^|[\s([\]])@([A-Za-z0-9_]+)/g, (_m, prefix, handle) => {
+      return `${prefix}@${handle.replace(/_/g, "\\_")}`;
+    })
+    .trim();
+}
+
 // ─── Telegram API Helper ──────────────────────────────────────────────────────
 async function callTelegram(method: string, body: object) {
   const res = await fetch(
@@ -172,22 +195,44 @@ async function callTelegram(method: string, body: object) {
   return res.json();
 }
 
+// ─── Check Group Admin Permission (prevents muting group admins) ──────────────
+async function isGroupAdmin(
+  chatId: number | string,
+  userId: number
+): Promise<boolean> {
+  try {
+    const res = await callTelegram("getChatMember", {
+      chat_id: chatId,
+      user_id: userId,
+    });
+    const status = res?.result?.status;
+    return status === "administrator" || status === "creator";
+  } catch {
+    return false;
+  }
+}
+
 // ─── Register Telegram Bot Commands Menu ───────────────────────────────────────
 async function registerBotCommands() {
   try {
     const commands = [
       { command: "start", description: "🚀 Main Menu & Welcome" },
+      { command: "videos", description: "🎬 Step-by-Step Video Guides" },
+      { command: "deposit", description: "💰 Manual & Instant Deposits" },
+      { command: "instant", description: "⚡ Instant Automated Deposit" },
+      { command: "withdraw", description: "💸 Withdraw Funds & Wallets" },
       { command: "deals", description: "📊 Today's Trades & Signals" },
       { command: "packages", description: "⛏️ Cloud Mining Packages" },
-      { command: "referral", description: "🤝 Referral Program" },
-      { command: "register", description: "📝 Create New Account" },
-      { command: "help", description: "🆘 Help & FAQ Guide" },
+      { command: "referral", description: "🤝 Referral Program (3 Tiers)" },
+      { command: "register", description: "📝 Create & Verify Account" },
+      { command: "profile", description: "👤 Profile Setup & Security" },
+      { command: "help", description: "🆘 Help & Support Guide" },
     ];
     await callTelegram("setMyCommands", { commands });
   } catch {}
 }
 
-// ─── Send Message (with Markdown fallback) ────────────────────────────────────
+// ─── Send Message (with Markdown sanitization & plaintext fallback) ───────────
 async function sendMessage(
   chatId: number | string,
   text: string,
@@ -198,26 +243,57 @@ async function sendMessage(
   } = {}
 ) {
   const { replyToMessageId, replyMarkup, parseMode = "Markdown" } = options;
+  const formattedText =
+    parseMode === "Markdown" ? sanitizeTelegramMarkdown(text) : text;
 
   let res = await callTelegram("sendMessage", {
     chat_id: chatId,
-    text,
+    text: formattedText,
     parse_mode: parseMode,
     ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
     ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
   });
 
-  // Fallback to plaintext if Markdown parsing fails
+  // Fallback to plaintext if Markdown parsing still fails
   if (!res.ok) {
-    console.warn(`[GroupBot] Parse mode failed, retrying plaintext. Error:`, res.description);
+    console.warn(
+      `[GroupBot] Parse mode failed, retrying plaintext. Error:`,
+      res.description
+    );
     res = await callTelegram("sendMessage", {
       chat_id: chatId,
-      text,
+      text: formattedText,
       ...(replyToMessageId ? { reply_to_message_id: replyToMessageId } : {}),
       ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
     });
   }
   return res;
+}
+
+// ─── Send Topic Response (Tutorial Video Above + Detailed Text Guide Below) ──
+async function sendTopicResponse(
+  chatId: number | string,
+  topic: VideoTopic | null,
+  text: string,
+  lang: SupportedLang,
+  options: {
+    replyToMessageId?: number;
+    replyMarkup?: object;
+  } = {}
+) {
+  const { replyToMessageId, replyMarkup } = options;
+
+  // Send the tutorial video first so it sits cleanly above the written explanation
+  if (topic) {
+    await sendTutorialVideo(BOT_TOKEN, chatId, topic, lang, {
+      replyToMessageId,
+    });
+  }
+
+  return sendMessage(chatId, text, {
+    replyToMessageId,
+    replyMarkup,
+  });
 }
 
 // ─── Delete Message ───────────────────────────────────────────────────────────
@@ -304,6 +380,7 @@ export type SupportedLang = "en" | "fr" | "de" | "ru";
 
 interface BotResponse {
   text: string;
+  topic: VideoTopic | null;
   replyMarkup?: object;
 }
 
@@ -378,7 +455,7 @@ function buildWithdrawalInlineKeyboard(lang: SupportedLang) {
 
 function buildVerificationInlineKeyboard(lang: SupportedLang) {
   const labels: Record<SupportedLang, { bot: string; profile: string }> = {
-    en: { bot: "💬 Enable Telegram Alerts", profile: "👤 Open Profile" },
+    en: { bot: "💬 Enable Telegram Alerts", profile: "👤 Open Profile Settings" },
     fr: {
       bot: "💬 Alertes Telegram",
       profile: "👤 Ouvrir le Profil",
@@ -392,22 +469,59 @@ function buildVerificationInlineKeyboard(lang: SupportedLang) {
   const l = labels[lang] || labels.en;
   return {
     inline_keyboard: [
-      [{ text: l.bot, url: "https://t.me/XSpyTraderOtp_bot" }],
       [{ text: l.profile, url: `${SITE_URL}/dashboard/profile` }],
+      [{ text: l.bot, url: "https://t.me/XSpyTraderOtp_bot" }],
     ],
   };
 }
 
-function buildDepositInlineKeyboard(lang: SupportedLang) {
-  const labels: Record<SupportedLang, string> = {
-    en: "💰 Go to Deposit Page",
-    fr: "💰 Aller sur la page de dépôt",
-    de: "💰 Zur Einzahlungsseite",
-    ru: "💰 Перейти к пополнению",
+function buildDepositInlineKeyboard(
+  lang: SupportedLang,
+  mode: "manual" | "automatic" = "manual"
+) {
+  const labels: Record<
+    SupportedLang,
+    { manual: string; instant: string; watchInstant: string; watchManual: string }
+  > = {
+    en: {
+      manual: "💰 Manual Deposit Page",
+      instant: "⚡ Instant Automated Deposit",
+      watchInstant: "🎬 Watch Instant Deposit Video",
+      watchManual: "🎬 Watch Manual Deposit Video",
+    },
+    fr: {
+      manual: "💰 Dépôt Manuel",
+      instant: "⚡ Dépôt Instantané",
+      watchInstant: "🎬 Voir vidéo Dépôt Instantané",
+      watchManual: "🎬 Voir vidéo Dépôt Manuel",
+    },
+    de: {
+      manual: "💰 Manuelle Einzahlung",
+      instant: "⚡ Sofortige Einzahlung",
+      watchInstant: "🎬 Video: Sofort-Einzahlung",
+      watchManual: "🎬 Video: Manuelle Einzahlung",
+    },
+    ru: {
+      manual: "💰 Ручной депозит",
+      instant: "⚡ Мгновенный депозит",
+      watchInstant: "🎬 Видео: Авто-депозит",
+      watchManual: "🎬 Видео: Ручной депозит",
+    },
   };
+  const l = labels[lang] || labels.en;
+
+  const altVideoBtn =
+    mode === "automatic"
+      ? { text: l.watchManual, callback_data: "video_manual_deposit" }
+      : { text: l.watchInstant, callback_data: "video_automatic_deposit" };
+
   return {
     inline_keyboard: [
-      [{ text: labels[lang] || labels.en, url: `${SITE_URL}/dashboard/deposit` }],
+      [
+        { text: l.instant, url: `${SITE_URL}/dashboard/instant-deposit` },
+        { text: l.manual, url: `${SITE_URL}/dashboard/deposit` },
+      ],
+      [altVideoBtn],
     ],
   };
 }
@@ -468,33 +582,106 @@ function buildRegisterInlineKeyboard(lang: SupportedLang) {
   };
 }
 
+function buildTopicInlineKeyboard(
+  topic: VideoTopic | null,
+  lang: SupportedLang
+): object | undefined {
+  switch (topic) {
+    case "withdraw":
+      return buildWithdrawalInlineKeyboard(lang);
+    case "manual_deposit":
+      return buildDepositInlineKeyboard(lang, "manual");
+    case "automatic_deposit":
+      return buildDepositInlineKeyboard(lang, "automatic");
+    case "trading":
+      return buildTradingInlineKeyboard(lang);
+    case "packages":
+      return buildPackagesInlineKeyboard(lang);
+    case "referrals":
+      return buildReferralsInlineKeyboard(lang);
+    case "register":
+      return buildRegisterInlineKeyboard(lang);
+    case "profile":
+      return buildVerificationInlineKeyboard(lang);
+    default:
+      return undefined;
+  }
+}
+
+function buildVideoMenuKeyboard(lang: SupportedLang) {
+  const topics: VideoTopic[] = [
+    "register",
+    "profile",
+    "automatic_deposit",
+    "manual_deposit",
+    "withdraw",
+    "trading",
+    "packages",
+    "referrals",
+  ];
+  const rows: { text: string; callback_data: string }[][] = [];
+  for (let i = 0; i < topics.length; i += 2) {
+    const t1 = topics[i];
+    const t2 = topics[i + 1];
+    const row = [
+      {
+        text: TUTORIAL_VIDEOS[t1].titles[lang] || TUTORIAL_VIDEOS[t1].titles.en,
+        callback_data: `video_${t1}`,
+      },
+    ];
+    if (t2) {
+      row.push({
+        text: TUTORIAL_VIDEOS[t2].titles[lang] || TUTORIAL_VIDEOS[t2].titles.en,
+        callback_data: `video_${t2}`,
+      });
+    }
+    rows.push(row);
+  }
+  return { inline_keyboard: rows };
+}
+
 // ─── Persistent Reply Keyboard ────────────────────────────────────────────────
 function buildPersistentReplyKeyboard(lang: SupportedLang) {
   const keyboards: Record<
     SupportedLang,
-    { deals: string; packages: string; referral: string; register: string }
+    {
+      deals: string;
+      packages: string;
+      deposit: string;
+      withdraw: string;
+      referral: string;
+      register: string;
+    }
   > = {
     en: {
       deals: "📊 Today's Trades",
       packages: "⛏️ Mining Packages",
+      deposit: "💰 Deposit Funds",
+      withdraw: "💸 Withdraw Funds",
       referral: "🤝 Referral System",
       register: "🚀 Register Account",
     },
     fr: {
       deals: "📊 Trades du jour",
       packages: "⛏️ Packs Minage",
+      deposit: "💰 Déposer",
+      withdraw: "💸 Retirer",
       referral: "🤝 Parrainage",
       register: "🚀 Inscription",
     },
     de: {
       deals: "📊 Heutige Trades",
       packages: "⛏️ Mining-Pakete",
+      deposit: "💰 Einzahlen",
+      withdraw: "💸 Auszahlen",
       referral: "🤝 Empfehlungssystem",
       register: "🚀 Registrieren",
     },
     ru: {
       deals: "📊 Сделки сегодня",
       packages: "⛏️ Майнинг пакеты",
+      deposit: "💰 Пополнить",
+      withdraw: "💸 Вывести",
       referral: "🤝 Реферальная система",
       register: "🚀 Регистрация",
     },
@@ -504,6 +691,7 @@ function buildPersistentReplyKeyboard(lang: SupportedLang) {
   return {
     keyboard: [
       [{ text: k.deals }, { text: k.packages }],
+      [{ text: k.deposit }, { text: k.withdraw }],
       [{ text: k.referral }, { text: k.register }],
     ],
     resize_keyboard: true,
@@ -511,34 +699,67 @@ function buildPersistentReplyKeyboard(lang: SupportedLang) {
   };
 }
 
-function isDealsButton(text: string): boolean {
+// ─── Command & Shortcut Matchers ──────────────────────────────────────────────
+function extractCommand(text: string): string | null {
+  const trimmed = (text || "").trim();
+  if (!trimmed.startsWith("/")) return null;
+  const firstToken = trimmed.split(/\s+/)[0].toLowerCase();
+  // Strip @BotUsername suffix (e.g. /deposit@XSpyAIBot -> /deposit)
+  return firstToken.split("@")[0];
+}
+
+function isDealsShortcut(text: string, cmd: string | null): boolean {
+  if (cmd === "/deals" || cmd === "/trade" || cmd === "/trades") return true;
   const t = text.trim().toLowerCase();
   return (
     t.includes("صفقات اليوم") ||
     t.includes("today's trades") ||
     t.includes("trades du jour") ||
     t.includes("heutige trades") ||
-    t.includes("сделки сегодня") ||
-    t === "/deals" ||
-    t === "/trade" ||
-    t === "/trades"
+    t.includes("сделки сегодня")
   );
 }
 
-function isPackagesButton(text: string): boolean {
+function isPackagesShortcut(text: string, cmd: string | null): boolean {
+  if (cmd === "/packages" || cmd === "/plans" || cmd === "/mining") return true;
   const t = text.trim().toLowerCase();
   return (
     t.includes("باقات التعدين") ||
     t.includes("mining packages") ||
     t.includes("packs minage") ||
     t.includes("mining-pakete") ||
-    t.includes("майнинг пакеты") ||
-    t === "/packages" ||
-    t === "/mining"
+    t.includes("майнинг пакеты")
   );
 }
 
-function isReferralButton(text: string): boolean {
+function isDepositShortcut(text: string, cmd: string | null): boolean {
+  if (cmd === "/deposit") return true;
+  const t = text.trim().toLowerCase();
+  return (
+    t === "💰 deposit funds" ||
+    t === "💰 déposer" ||
+    t === "💰 einzahlen" ||
+    t === "💰 пополнить"
+  );
+}
+
+function isInstantDepositShortcut(cmd: string | null): boolean {
+  return cmd === "/instant" || cmd === "/autodeposit";
+}
+
+function isWithdrawShortcut(text: string, cmd: string | null): boolean {
+  if (cmd === "/withdraw") return true;
+  const t = text.trim().toLowerCase();
+  return (
+    t === "💸 withdraw funds" ||
+    t === "💸 retirer" ||
+    t === "💸 auszahlen" ||
+    t === "💸 вывести"
+  );
+}
+
+function isReferralShortcut(text: string, cmd: string | null): boolean {
+  if (cmd === "/referral" || cmd === "/referrals") return true;
   const t = text.trim().toLowerCase();
   return (
     t.includes("نظام الإحالة") ||
@@ -546,22 +767,24 @@ function isReferralButton(text: string): boolean {
     t.includes("referral system") ||
     t.includes("parrainage") ||
     t.includes("empfehlungssystem") ||
-    t.includes("реферальная система") ||
-    t === "/referral" ||
-    t === "/referrals"
+    t.includes("реферальная система")
   );
 }
 
-function isRegisterButton(text: string): boolean {
+function isRegisterShortcut(text: string, cmd: string | null): boolean {
+  if (cmd === "/register") return true;
   const t = text.trim().toLowerCase();
   return (
     t.includes("تسجيل حساب") ||
     t.includes("register account") ||
     t.includes("inscription") ||
     t.includes("registrieren") ||
-    t.includes("регистрация") ||
-    t === "/register"
+    t.includes("регистрация")
   );
+}
+
+function isProfileShortcut(cmd: string | null): boolean {
+  return cmd === "/profile" || cmd === "/verify" || cmd === "/security";
 }
 
 function isWithdrawalQuery(text: string): boolean {
@@ -587,6 +810,7 @@ const FALLBACK_CONTENT: Record<
   {
     withdraw: string;
     deposit: string;
+    automaticDeposit: string;
     trade: string;
     package: string;
     referral: string;
@@ -602,22 +826,37 @@ const FALLBACK_CONTENT: Record<
       `⚠️ *Frequency:* Only 1 withdrawal per 24 hours is permitted.\n\n` +
       `📋 *Withdrawal Steps:*\n` +
       `1️⃣ *Verify Profile:* Make sure your profile details are fully filled and saved.\n` +
-      `2️⃣ *Add Wallet:* Under *Wallet › Manage Wallets* (newly added wallets have a 24h security hold).\n` +
-      `3️⃣ *Submit Request:* Go to *Wallet › Withdraw*, select your wallet, and enter amount ($21+).\n` +
-      `4️⃣ *Email OTP Authorization:* A secure 6-digit confirmation code will be dispatched to your registered **Gmail** address. Enter the code to authorize your payout.\n\n` +
+      `2️⃣ *Add Wallet:* Open *Withdraw › Withdrawal Wallets* and click *Add New Wallet* (newly added wallets have a 24h security hold).\n` +
+      `3️⃣ *Submit Request:* Switch to *Withdraw*, select your saved wallet, enter amount ($21+ or tap *MAX*), and submit.\n` +
+      `4️⃣ *Email OTP Authorization:* A secure 6-digit confirmation code is sent to your registered *Gmail* address. Enter the code to confirm your payout.\n\n` +
       `🔒 *Note:* Withdrawals are protected exclusively via Gmail OTP. Never share your security code with anyone!\n\n` +
       `🌐 *Withdrawal Page:* ${SITE_URL}/dashboard/withdraw`,
 
     deposit:
       `💰 *How to Deposit on XSPY Trader*\n\n` +
       `*Minimum Deposit:* $51 to get started.\n\n` +
-      `📋 *Deposit Steps:*\n` +
-      `1️⃣ Go to *Dashboard › Wallet › Deposit*\n` +
-      `2️⃣ Select your preferred crypto network (USDT TRC20, BEP20, BTC, ETH, etc.)\n` +
-      `3️⃣ Copy the displayed wallet address and transfer from your personal wallet\n` +
-      `4️⃣ Upload the transaction receipt screenshot and TXID\n\n` +
-      `⏱ *Confirmation Time:* 5–15 minutes after review.\n\n` +
-      `🌐 *Deposit Page:* ${SITE_URL}/dashboard/deposit`,
+      `You can fund your account using two fast methods:\n\n` +
+      `⚡ *1. Instant Automated Deposit (Recommended):*\n` +
+      `• Choose *TRON (TRC-20)* or *BNB Chain (BEP-20)*\n` +
+      `• Enter your amount and generate a unique address that credits your balance automatically on-chain.\n` +
+      `🔗 ${SITE_URL}/dashboard/instant-deposit\n\n` +
+      `📝 *2. Manual Deposit & Proof:*\n` +
+      `1️⃣ Open *Dashboard › Deposit › Manual Deposit & Proof*\n` +
+      `2️⃣ Select your preferred crypto network (USDT BEP20, TRC20, etc.)\n` +
+      `3️⃣ Copy the displayed platform wallet address and transfer the exact amount\n` +
+      `4️⃣ Upload a clear transaction screenshot and submit (reviewed in 5–15 minutes).\n` +
+      `🔗 ${SITE_URL}/dashboard/deposit`,
+
+    automaticDeposit:
+      `⚡ *Instant Automated Crypto Deposit — XSPY Trader*\n\n` +
+      `*Minimum Deposit:* $51 USDT | *Credit Speed:* Automatic upon blockchain confirmation\n\n` +
+      `📋 *How It Works:*\n` +
+      `1️⃣ Open *Instant Automated Deposit* from your Dashboard or Deposit tabs\n` +
+      `2️⃣ Select your preferred network: *TRON (TRC-20)* or *BNB Chain (BEP-20)*\n` +
+      `3️⃣ Choose a preset amount or enter any amount from *$51 USDT*\n` +
+      `4️⃣ Review the Fee & Transfer Summary, then click *Generate Instant Deposit Address*\n` +
+      `5️⃣ Transfer the exact displayed total — your balance credits automatically!\n\n` +
+      `🌐 *Instant Deposit Page:* ${SITE_URL}/dashboard/instant-deposit`,
 
     trade:
       `📊 *Daily Trading Deals on XSPY Trader*\n\n` +
@@ -626,9 +865,9 @@ const FALLBACK_CONTENT: Record<
       `⏱️ *45-second trade:* *2.5% profit*\n` +
       `⏱️ *60-second trade:* *3% profit*\n\n` +
       `📋 *How to Participate:*\n` +
-      `1️⃣ When the daily session is announced, go to *Dashboard › Trading*\n` +
-      `2️⃣ Enter your desired stake and join the live round\n` +
-      `3️⃣ Profits are credited instantly to your account balance upon expiration!\n\n` +
+      `1️⃣ Open *Dashboard › Trading* and select your trading asset (e.g. EUR/USD, GBP/USD, Gold)\n` +
+      `2️⃣ Enter your trade stake ($51+) and select the active *Period*\n` +
+      `3️⃣ Click *BUY* or *SELL* — profits are credited automatically upon expiration!\n\n` +
       `💡 *Example:* Joining a 60-second trade with $100 earns +$3 net profit in 60 seconds (Total: $103).\n\n` +
       `🌐 *Trading Page:* ${SITE_URL}/dashboard/trading`,
 
@@ -641,7 +880,7 @@ const FALLBACK_CONTENT: Record<
       `💵 Investment: $101 to $150 | 🔹 Daily Commission: *1.8%* | ⏳ Duration: *18 days*\n\n` +
       `3️⃣ *VIP Plan:*\n` +
       `💵 Investment: $151 to $200 | 🔹 Daily Commission: *2.0%* | ⏳ Duration: *30 days*\n\n` +
-      `🔹 *Daily Profit System:* Earnings are credited directly to your balance every 24 hours. At package completion, your initial principal investment is fully returned!\n\n` +
+      `🔹 *How to Activate:* Open *Packages*, enter your amount (or use the slider), review the *Profit Calculator*, and click *Activate Package*. Your full principal is returned at completion!\n\n` +
       `🌐 *Packages Page:* ${SITE_URL}/dashboard/packages`,
 
     referral:
@@ -656,32 +895,33 @@ const FALLBACK_CONTENT: Record<
       `🔗 *Your Referral Link:* ${SITE_URL}/dashboard/referrals`,
 
     register:
-      `🚀 *Join XSPY Trader Today*\n\n` +
-      `Your ideal gateway into the world of digital investment and daily profits!\n\n` +
-      `🌐 *Official Registration Link:* 👉 ${OFFICIAL_REF_LINK} 👈\n\n` +
-      `💵 *Minimum Deposit:* $51\n` +
-      `💸 *Minimum Withdrawal:* $21 (8% fee)\n` +
-      `📊 *Daily Trades:* 2% to 3% profit in seconds\n` +
-      `⛏️ *Mining Packages:* 1.5% to 2% daily + principal back\n\n` +
+      `🚀 *How to Register & Verify Your XSPY Trader Account*\n\n` +
+      `Follow these quick steps to get started:\n` +
+      `1️⃣ Open the official registration page: ${OFFICIAL_REF_LINK}\n` +
+      `2️⃣ Enter your full name, active email address, and a strong password (8+ chars)\n` +
+      `3️⃣ Make sure the *Referral Code* field is filled, then click *Create Account*\n` +
+      `4️⃣ Check your inbox for the *6-digit verification code* and click *Verify Account*\n\n` +
+      `💵 *Min Deposit:* $51 | 💸 *Min Withdrawal:* $21 (8% fee)\n\n` +
       `🔗 *Register here:* ${OFFICIAL_REF_LINK}`,
 
     verify:
-      `🔐 *Security & Verification on XSPY Trader*\n\n` +
-      `🛡️ *Withdrawal Authorization:* All withdrawals are verified **exclusively via Gmail OTP** sent to your registered email address.\n\n` +
-      `💬 *Telegram Bot Linking (Optional for Alerts):*\n` +
-      `Link [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot) to receive live trade announcements, round reminders, and platform notifications directly on Telegram.\n` +
-      `1️⃣ Open [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot) and click *START*\n` +
-      `2️⃣ Copy your *Chat ID*\n` +
-      `3️⃣ Paste in your profile: ${SITE_URL}/dashboard/profile and save.\n\n` +
-      `⚠️ *Alert:* Never share verification codes with anyone!`,
+      `🔐 *Profile Setup, Security & Alerts on XSPY Trader*\n\n` +
+      `1️⃣ Open *Dashboard › Profile* and click *Edit Profile* to save your full personal details & address.\n` +
+      `2️⃣ *Telegram Alerts (Optional):* Open [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot), click *START*, copy your *Chat ID*, paste it in your Profile, and verify via Gmail code.\n` +
+      `3️⃣ *Security Tab:* Update your password anytime using your current password + 6-digit Gmail OTP.\n` +
+      `4️⃣ *Activity Tab:* Track all your deposits, trades, and withdrawals in real time.\n\n` +
+      `🛡️ *Note:* Withdrawals are authorized exclusively via *Gmail OTP*. Never share codes with anyone!\n\n` +
+      `🌐 *Profile Page:* ${SITE_URL}/dashboard/profile`,
 
     defaultSupport:
       `🤖 *XSPY Trader Official Support AI*\n\n` +
-      `Welcome! I am here 24/7 to help you with:\n\n` +
+      `Welcome! I am here 24/7 with full guides and step-by-step tutorial videos for:\n\n` +
       `📊 *Daily Trading (2% - 3%)*\n` +
       `⛏️ *Mining Packages (1.5% - 2% daily, 7-30 days)*\n` +
       `🤝 *3-Tier Referral Rewards (7% - 4% - 2%)*\n` +
-      `💰 *Deposits ($51 min)* | 💸 *Withdrawals ($21 min, 8% fee)*\n\n` +
+      `💰 *Deposits ($51 min — Instant & Manual)*\n` +
+      `💸 *Withdrawals ($21 min, 8% fee, Gmail 2FA)*\n\n` +
+      `💡 Use /videos to browse all video tutorials or ask any question directly!\n\n` +
       `🌐 *Register:* ${OFFICIAL_REF_LINK}`,
   },
 
@@ -692,22 +932,36 @@ const FALLBACK_CONTENT: Record<
       `⚠️ *Limite :* Un seul retrait toutes les 24 heures est autorisé.\n\n` +
       `📋 *Étapes de retrait et sécurité :*\n` +
       `1️⃣ *Complétez votre profil :* Vos informations doivent être enregistrées.\n` +
-      `2️⃣ *Portefeuille de retrait :* Dans *Portefeuille › Gérer les portefeuilles* (délai de sécurité de 24h pour les nouveaux ajouts).\n` +
-      `3️⃣ *Demande de retrait :* Dans *Portefeuille › Retirer*, sélectionnez votre adresse et saisissez le montant (min 21 $).\n` +
-      `4️⃣ *Validation par Gmail OTP :* Un code de sécurité secret à 6 chiffres est envoyé directement sur votre adresse **Gmail** enregistrée pour valider la transaction.\n\n` +
+      `2️⃣ *Portefeuille de retrait :* Dans *Retirer › Portefeuilles de retrait*, cliquez *Ajouter un portefeuille* (délai de sécurité de 24h pour les nouveaux ajouts).\n` +
+      `3️⃣ *Demande de retrait :* Sélectionnez votre adresse, saisissez le montant (min 21 $) et validez.\n` +
+      `4️⃣ *Validation par Gmail OTP :* Un code de sécurité secret à 6 chiffres est envoyé sur votre adresse *Gmail* enregistrée pour valider la transaction.\n\n` +
       `🔒 *Sécurité :* Le retrait est protégé exclusivement par votre code Gmail. Ne le partagez jamais !\n\n` +
       `🌐 *Page de retrait :* ${SITE_URL}/dashboard/withdraw`,
 
     deposit:
       `💰 *Comment effectuer un dépôt sur XSPY Trader*\n\n` +
       `*Dépôt minimum :* 51 $ pour démarrer.\n\n` +
-      `📋 *Étapes de dépôt :*\n` +
-      `1️⃣ Rendez-vous dans *Tableau de bord › Portefeuille › Déposer*\n` +
-      `2️⃣ Choisissez votre réseau crypto (USDT TRC20, BEP20, BTC, etc.)\n` +
-      `3️⃣ Copiez l'adresse affichée et effectuez le virement depuis votre portefeuille personnel\n` +
-      `4️⃣ Téléversez la capture d'écran du paiement et le TXID\n\n` +
-      `⏱ *Délai de traitement :* 5 à 15 minutes.\n\n` +
-      `🌐 *Page de dépôt :* ${SITE_URL}/dashboard/deposit`,
+      `Deux méthodes simples sont disponibles :\n\n` +
+      `⚡ *1. Dépôt Automatisé Instantané (Recommandé) :*\n` +
+      `• Choisissez *TRON (TRC-20)* ou *BNB Chain (BEP-20)*\n` +
+      `• Générez une adresse unique : votre solde est crédité automatiquement dès confirmation.\n` +
+      `🔗 ${SITE_URL}/dashboard/instant-deposit\n\n` +
+      `📝 *2. Dépôt Manuel & Preuve :*\n` +
+      `1️⃣ Allez dans *Tableau de bord › Dépôt Manuel*\n` +
+      `2️⃣ Choisissez le réseau (USDT BEP20, TRC20, etc.) et copiez l'adresse\n` +
+      `3️⃣ Transférez le montant exact et téléversez la capture d'écran du reçu\n` +
+      `4️⃣ Validation rapide en 5 à 15 minutes.\n` +
+      `🔗 ${SITE_URL}/dashboard/deposit`,
+
+    automaticDeposit:
+      `⚡ *Dépôt Crypto Automatisé Instantané — XSPY Trader*\n\n` +
+      `*Dépôt minimum :* 51 $ USDT | *Crédit :* Automatique sur la blockchain\n\n` +
+      `📋 *Étapes :*\n` +
+      `1️⃣ Ouvrez *Dépôt Automatisé Instantané*\n` +
+      `2️⃣ Sélectionnez *TRON (TRC-20)* ou *BNB Chain (BEP-20)*\n` +
+      `3️⃣ Choisissez un montant à partir de *51 $ USDT*\n` +
+      `4️⃣ Cliquez sur *Générer l'adresse de dépôt* et envoyez le montant exact indiqué.\n\n` +
+      `🌐 *Page Dépôt Instantané :* ${SITE_URL}/dashboard/instant-deposit`,
 
     trade:
       `📊 *Trading Quotidien sur XSPY Trader*\n\n` +
@@ -716,9 +970,9 @@ const FALLBACK_CONTENT: Record<
       `⏱️ *Trade de 45 secondes :* *2,5 % de profit*\n` +
       `⏱️ *Trade de 60 secondes :* *3 % de profit*\n\n` +
       `📋 *Comment participer :*\n` +
-      `1️⃣ Lorsque la session est annoncée, allez dans *Tableau de bord › Trading*\n` +
-      `2️⃣ Choisissez votre mise et rejoignez le tour en direct\n` +
-      `3️⃣ Vos bénéfices sont crédités immédiatement sur votre solde à la fin du chrono !\n\n` +
+      `1️⃣ Ouvrez *Tableau de bord › Trading* et choisissez l'actif (EUR/USD, GBP/USD, Or)\n` +
+      `2️⃣ Choisissez votre mise (51 $+) et la durée\n` +
+      `3️⃣ Cliquez *BUY* ou *SELL* — vos bénéfices sont crédités à la fin du chrono !\n\n` +
       `💡 *Exemple :* 100 $ misés sur 60s rapportent *3 $ de profit net* (Total : 103 $).\n\n` +
       `🌐 *Page de trading :* ${SITE_URL}/dashboard/trading`,
 
@@ -731,7 +985,7 @@ const FALLBACK_CONTENT: Record<
       `💵 Investissement : 101 $ à 150 $ | 🔹 Commission journalière : *1,8 %* | ⏳ Durée : *18 jours*\n\n` +
       `3️⃣ *Pack VIP :*\n` +
       `💵 Investissement : 151 $ à 200 $ | 🔹 Commission journalière : *2,0 %* | ⏳ Durée : *30 jours*\n\n` +
-      `🔹 *Système de profit :* Vos gains sont versés chaque 24 heures. À la fin de la période, votre capital initial est intégralement restitué !\n\n` +
+      `🔹 *Système de profit :* Vos gains sont versés chaque 24 heures et votre capital initial est restitué à la fin du pack !\n\n` +
       `🌐 *Page des packs :* ${SITE_URL}/dashboard/packages`,
 
     referral:
@@ -746,32 +1000,31 @@ const FALLBACK_CONTENT: Record<
       `🔗 *Votre lien de parrainage :* ${SITE_URL}/dashboard/referrals`,
 
     register:
-      `🚀 *Rejoignez XSPY Trader Aujourd'hui*\n\n` +
-      `Votre opportunité idéale pour générer des profits quotidiens en trading et minage !\n\n` +
-      `🌐 *Lien d'inscription officiel :* 👉 ${OFFICIAL_REF_LINK} 👈\n\n` +
-      `💵 *Dépôt minimum :* 51 $\n` +
-      `💸 *Retrait minimum :* 21 $ (frais 8 %)\n` +
-      `📊 *Trading quotidien :* 2 % à 3 % en quelques secondes\n` +
-      `⛏️ *Packs minage :* 1,5 % à 2 %/jour avec retour du capital\n\n` +
+      `🚀 *Créer et vérifier votre compte XSPY Trader*\n\n` +
+      `1️⃣ Ouvrez le lien officiel : ${OFFICIAL_REF_LINK}\n` +
+      `2️⃣ Saisissez votre nom complet, votre e-mail actif et un mot de passe sécurisé\n` +
+      `3️⃣ Vérifiez que le *Code de parrainage* est renseigné puis cliquez *Créer un compte*\n` +
+      `4️⃣ Entrez le *code à 6 chiffres* reçu par e-mail pour activer votre profil.\n\n` +
+      `💵 *Dépôt minimum :* 51 $ | 💸 *Retrait minimum :* 21 $ (frais 8 %)\n\n` +
       `🔗 *Inscription :* ${OFFICIAL_REF_LINK}`,
 
     verify:
-      `🔐 *Sécurité & Vérification sur XSPY Trader*\n\n` +
-      `🛡️ *Validation des retraits :* Tous les retraits sont sécurisés **exclusivement par code OTP Gmail** envoyé sur votre messagerie enregistrée.\n\n` +
-      `💬 *Liaison Telegram (Optionnelle pour les alertes) :*\n` +
-      `Connectez [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot) pour recevoir les alertes des sessions de trading et annonces en temps réel.\n` +
-      `1️⃣ Ouvrez le bot et cliquez sur *START*\n` +
-      `2️⃣ Copiez votre *Chat ID*\n` +
-      `3️⃣ Collez-le dans votre profil : ${SITE_URL}/dashboard/profile et enregistrez.\n\n` +
-      `⚠️ *Avertissement :* Ne partagez jamais vos codes de sécurité !`,
+      `🔐 *Profil, Sécurité & Alertes sur XSPY Trader*\n\n` +
+      `1️⃣ Dans *Profil › Modifier le profil*, complétez vos informations personnelles.\n` +
+      `2️⃣ *Alertes Telegram (Optionnel) :* Ouvrez [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot), cliquez *START*, copiez votre *Chat ID* et enregistrez-le dans votre Profil.\n` +
+      `3️⃣ *Onglet Sécurité :* Modifiez votre mot de passe avec validation par code OTP Gmail.\n\n` +
+      `🛡️ *Rappel :* Les retraits sont autorisés *exclusivement par code OTP Gmail*.\n\n` +
+      `🌐 *Mon Profil :* ${SITE_URL}/dashboard/profile`,
 
     defaultSupport:
       `🤖 *Support Officiel XSPY Trader*\n\n` +
-      `Bienvenue ! Je suis à votre service 24h/24 pour vous renseigner sur :\n\n` +
+      `Bienvenue ! Je suis à votre service 24h/24 avec des guides détaillés et vidéos :\n\n` +
       `📊 *Trading Quotidien (2% - 3%)*\n` +
       `⛏️ *Packs Minage (1,5% - 2%/jour, 7-30 jours)*\n` +
       `🤝 *Parrainage (7% - 4% - 2%)*\n` +
-      `💰 *Dépôt (51 $ min)* | 💸 *Retrait (21 $ min, frais 8%)*\n\n` +
+      `💰 *Dépôt (51 $ min — Instantané & Manuel)*\n` +
+      `💸 *Retrait (21 $ min, frais 8%)*\n\n` +
+      `💡 Utilisez /videos pour voir tous les tutoriels vidéo !\n\n` +
       `🌐 *Inscription :* ${OFFICIAL_REF_LINK}`,
   },
 
@@ -782,22 +1035,35 @@ const FALLBACK_CONTENT: Record<
       `⚠️ *Häufigkeit:* Es ist nur 1 Auszahlung alle 24 Stunden erlaubt.\n\n` +
       `📋 *Schritte zur Auszahlung:*\n` +
       `1️⃣ *Profil überprüfen:* Vergewissern Sie sich, dass Ihre Profildaten vollständig gespeichert sind.\n` +
-      `2️⃣ *Wallet hinterlegen:* Unter *Wallet › Wallets verwalten* (24h Sicherheitssperre für neue Wallets).\n` +
-      `3️⃣ *Auszahlung beantragen:* Unter *Wallet › Auszahlen* Wallet wählen und Betrag eingeben (ab 21 $).\n` +
-      `4️⃣ *Gmail OTP Autorisierung:* Ein geheimer 6-stelliger Sicherheitscode wird an Ihre registrierte **Gmail-Adresse** gesendet. Geben Sie den Code ein, um die Auszahlung freizugeben.\n\n` +
+      `2️⃣ *Wallet hinterlegen:* Unter *Auszahlungs-Wallets › Neue Wallet* hinzufügen (24h Sicherheitssperre für neue Wallets).\n` +
+      `3️⃣ *Auszahlung beantragen:* Wallet wählen, Betrag eingeben (ab 21 $) und absenden.\n` +
+      `4️⃣ *Gmail OTP Autorisierung:* Ein 6-stelliger Sicherheitscode wird an Ihre registrierte *Gmail-Adresse* gesendet. Geben Sie den Code zur Freigabe ein.\n\n` +
       `🔒 *Hinweis:* Auszahlungen sind exklusiv per Gmail OTP geschützt. Teilen Sie niemals Ihre Codes!\n\n` +
       `🌐 *Auszahlungsseite:* ${SITE_URL}/dashboard/withdraw`,
 
     deposit:
       `💰 *So funktioniert die Einzahlung auf XSPY Trader*\n\n` +
-      `*Mindesteinzahlung:* nur 51 $ zum Starten.\n\n` +
-      `📋 *Einzahlungsschritte:*\n` +
-      `1️⃣ Gehen Sie zu *Dashboard › Wallet › Einzahlen*\n` +
-      `2️⃣ Wählen Sie Ihr Krypto-Netzwerk (USDT TRC20, BEP20, BTC usw.)\n` +
-      `3️⃣ Kopieren Sie die Wallet-Adresse und überweisen Sie von Ihrer privaten Wallet\n` +
-      `4️⃣ Screenshot der Transaktion und TXID hochladen\n\n` +
-      `⏱ *Bestätigungszeit:* 5–15 Minuten.\n\n` +
-      `🌐 *Einzahlungsseite:* ${SITE_URL}/dashboard/deposit`,
+      `*Mindesteinzahlung:* 51 $ zum Starten.\n\n` +
+      `Es stehen zwei Methoden zur Verfügung:\n\n` +
+      `⚡ *1. Sofortige automatische Einzahlung (Empfohlen):*\n` +
+      `• Wählen Sie *TRON (TRC-20)* oder *BNB Chain (BEP-20)*\n` +
+      `• Generieren Sie eine eigene Adresse — die Gutschrift erfolgt automatisch nach Bestätigung.\n` +
+      `🔗 ${SITE_URL}/dashboard/instant-deposit\n\n` +
+      `📝 *2. Manuelle Einzahlung & Nachweis:*\n` +
+      `1️⃣ Öffnen Sie *Dashboard › Einzahlen*\n` +
+      `2️⃣ Netzwerk wählen (USDT BEP20, TRC20 usw.) und Adresse kopieren\n` +
+      `3️⃣ Betrag überweisen und Zahlungsnachweis-Screenshot hochladen (Prüfung in 5–15 Min.).\n` +
+      `🔗 ${SITE_URL}/dashboard/deposit`,
+
+    automaticDeposit:
+      `⚡ *Sofortige automatische Krypto-Einzahlung — XSPY Trader*\n\n` +
+      `*Mindesteinzahlung:* 51 $ USDT | *Gutschrift:* Automatisch on-chain\n\n` +
+      `📋 *So funktioniert es:*\n` +
+      `1️⃣ Öffnen Sie *Sofortige automatische Einzahlung*\n` +
+      `2️⃣ Wählen Sie *TRON (TRC-20)* oder *BNB Chain (BEP-20)*\n` +
+      `3️⃣ Betrag ab *51 $ USDT* eingeben und *Einzahlungsadresse generieren* klicken\n` +
+      `4️⃣ Exakten Betrag senden — Guthaben wird automatisch gutgeschrieben!\n\n` +
+      `🌐 *Sofort-Einzahlung:* ${SITE_URL}/dashboard/instant-deposit`,
 
     trade:
       `📊 *Tägliche Trading-Runden auf XSPY Trader*\n\n` +
@@ -806,9 +1072,9 @@ const FALLBACK_CONTENT: Record<
       `⏱️ *45-Sekunden-Trade:* *2,5 % Gewinn*\n` +
       `⏱️ *60-Sekunden-Trade:* *3 % Gewinn*\n\n` +
       `📋 *So nehmen Sie teil:*\n` +
-      `1️⃣ Wenn die Runde angekündigt wird, öffnen Sie *Dashboard › Trading*\n` +
-      `2️⃣ Einsatz wählen und der Live-Runde beitreten\n` +
-      `3️⃣ Gewinne werden sofort nach Ablauf der Runde gutgeschrieben!\n\n` +
+      `1️⃣ Öffnen Sie *Dashboard › Trading* und wählen Sie ein Asset (EUR/USD, GBP/USD, Gold)\n` +
+      `2️⃣ Einsatz (ab 51 $) und Dauer festlegen\n` +
+      `3️⃣ *BUY* oder *SELL* klicken — Gewinne werden automatisch gutgeschrieben!\n\n` +
       `💡 *Beispiel:* 100 $ Einsatz im 60s-Trade = *3 $ Reingewinn* (Gesamt: 103 $).\n\n` +
       `🌐 *Trading-Seite:* ${SITE_URL}/dashboard/trading`,
 
@@ -821,7 +1087,7 @@ const FALLBACK_CONTENT: Record<
       `💵 Anlage: 101 $ bis 150 $ | 🔹 Tägliche Rendite: *1,8 %* | ⏳ Laufzeit: *18 Tage*\n\n` +
       `3️⃣ *VIP-Paket:*\n` +
       `💵 Anlage: 151 $ bis 200 $ | 🔹 Tägliche Rendite: *2,0 %* | ⏳ Laufzeit: *30 Tage*\n\n` +
-      `🔹 *Auszahlungssystem:* Erträge werden alle 24 Stunden gutgeschrieben. Nach Ablauf der Laufzeit erhalten Sie Ihr investiertes Grundkapital vollständig zurück!\n\n` +
+      `🔹 *Auszahlungssystem:* Erträge alle 24 Stunden + 100 % Kapitalrückzahlung nach Ablauf!\n\n` +
       `🌐 *Pakete-Seite:* ${SITE_URL}/dashboard/packages`,
 
     referral:
@@ -836,32 +1102,31 @@ const FALLBACK_CONTENT: Record<
       `🔗 *Ihr Partnerlink:* ${SITE_URL}/dashboard/referrals`,
 
     register:
-      `🚀 *Jetzt bei XSPY Trader starten*\n\n` +
-      `Ihr Zugang zu täglichen Gewinnen durch Trading und Mining!\n\n` +
-      `🌐 *Offizieller Registrierungslink:* 👉 ${OFFICIAL_REF_LINK} 👈\n\n` +
-      `💵 *Mindesteinzahlung:* 51 $\n` +
-      `💸 *Mindestauszahlung:* 21 $ (nur 8 % Gebühr)\n` +
-      `📊 *Tägliches Trading:* 2 % bis 3 % Gewinn in Sekunden\n` +
-      `⛏️ *Mining-Pakete:* 1,5 % bis 2 % täglich + Kapitalrückzahlung\n\n` +
+      `🚀 *Konto bei XSPY Trader erstellen & verifizieren*\n\n` +
+      `1️⃣ Öffnen Sie die offizielle Registrierung: ${OFFICIAL_REF_LINK}\n` +
+      `2️⃣ Name, aktive E-Mail und sicheres Passwort eingeben\n` +
+      `3️⃣ Empfehlungscode prüfen und *Konto erstellen* klicken\n` +
+      `4️⃣ Geben Sie den *6-stelligen Bestätigungscode* aus Ihrer E-Mail ein.\n\n` +
+      `💵 *Mindesteinzahlung:* 51 $ | 💸 *Mindestauszahlung:* 21 $ (8 % Gebühr)\n\n` +
       `🔗 *Hier registrieren:* ${OFFICIAL_REF_LINK}`,
 
     verify:
-      `🔐 *Sicherheit & Verifizierung auf XSPY Trader*\n\n` +
-      `🛡️ *Auszahlungssicherheit:* Jede Auszahlung wird **ausschließlich per Gmail OTP** über Ihre registrierte E-Mail-Adresse autorisiert.\n\n` +
-      `💬 *Telegram-Bot (Optional für Benachrichtigungen):*\n` +
-      `Verknüpfen Sie [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot), um Trading-Runden und Plattform-Updates auf Telegram zu empfangen.\n` +
-      `1️⃣ Bot öffnen und *START* drücken\n` +
-      `2️⃣ Ihre *Chat-ID* kopieren\n` +
-      `3️⃣ Im Profil eintragen: ${SITE_URL}/dashboard/profile und speichern.\n\n` +
-      `⚠️ *Sicherheit:* Geben Sie niemals Ihre Sicherheitscodes an Dritte weiter!`,
+      `🔐 *Profil, Sicherheit & Telegram-Alerts auf XSPY Trader*\n\n` +
+      `1️⃣ Unter *Profil › Profil bearbeiten* alle persönlichen Daten vollständig speichern.\n` +
+      `2️⃣ *Telegram-Alerts (Optional):* Öffnen Sie [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot), drücken *START*, kopieren Ihre *Chat-ID* und speichern sie im Profil.\n` +
+      `3️⃣ *Sicherheit:* Passwort jederzeit per Gmail OTP ändern.\n\n` +
+      `🛡️ *Hinweis:* Auszahlungen werden exklusiv per *Gmail OTP* autorisiert!\n\n` +
+      `🌐 *Profilseite:* ${SITE_URL}/dashboard/profile`,
 
     defaultSupport:
       `🤖 *Offizieller XSPY Trader AI-Support*\n\n` +
-      `Willkommen! Ich helfe Ihnen bei allen Fragen zu:\n\n` +
+      `Willkommen! Ich helfe Ihnen 24/7 mit Text- & Video-Anleitungen zu:\n\n` +
       `📊 *Trading (2% - 3%)*\n` +
       `⛏️ *Mining-Pakete (1,5% - 2% täglich, 7-30 Tage)*\n` +
       `🤝 *Partnerprogramm (7% - 4% - 2%)*\n` +
-      `💰 *Einzahlung (ab 51 $)* | 💸 *Auszahlung (ab 21 $, 8% Gebühr)*\n\n` +
+      `💰 *Einzahlung (ab 51 $ — Sofort & Manuell)*\n` +
+      `💸 *Auszahlung (ab 21 $, 8% Gebühr)*\n\n` +
+      `💡 Nutzen Sie /videos für alle Video-Anleitungen!\n\n` +
       `🌐 *Registrierung:* ${OFFICIAL_REF_LINK}`,
   },
 
@@ -872,22 +1137,35 @@ const FALLBACK_CONTENT: Record<
       `⚠️ *Лимит:* разрешён только 1 вывод каждые 24 часа.\n\n` +
       `📋 *Шаги для вывода средств:*\n` +
       `1️⃣ *Заполните профиль:* Убедитесь, что данные вашего профиля сохранены.\n` +
-      `2️⃣ *Добавьте кошелёк:* В разделе *Кошелёк › Управление кошельками* (24ч защитный период для новых кошельков).\n` +
-      `3️⃣ *Подайте заявку:* В разделе *Кошелёк › Вывод*, выберите кошелёк и укажите сумму (от $21).\n` +
-      `4️⃣ *Авторизация через Gmail OTP:* Секретный 6-значный код безопасности отправляется прямо на ваш зарегистрированный **Gmail**. Введите его для подтверждения.\n\n` +
+      `2️⃣ *Добавьте кошелёк:* В разделе *Кошельки для вывода* нажмите *Добавить кошелёк* (24ч защитный период для новых кошельков).\n` +
+      `3️⃣ *Подайте заявку:* Выберите кошелёк, укажите сумму (от $21 или *MAX*) и отправьте.\n` +
+      `4️⃣ *Авторизация через Gmail OTP:* 6-значный код безопасности отправляется на ваш зарегистрированный *Gmail*. Введите его для подтверждения.\n\n` +
       `🔒 *Безопасность:* Вывод защищён исключительно кодом через Gmail. Никогда не сообщайте коды третьим лицам!\n\n` +
       `🌐 *Страница вывода:* ${SITE_URL}/dashboard/withdraw`,
 
     deposit:
       `💰 *Как пополнить счёт на XSPY Trader*\n\n` +
-      `*Минимальный депозит:* всего $51 для старта.\n\n` +
-      `📋 *Шаги пополнения:*\n` +
-      `1️⃣ Перейдите в *Панель управления › Кошелёк › Депозит*\n` +
-      `2️⃣ Выберите сеть (USDT TRC20, BEP20, BTC и др.)\n` +
-      `3️⃣ Скопируйте адрес кошелька и переведите средства со своего кошелька\n` +
-      `4️⃣ Загрузите скриншот чека и TXID\n\n` +
-      `⏱ *Время зачисления:* 5–15 минут.\n\n` +
-      `🌐 *Страница депозита:* ${SITE_URL}/dashboard/deposit`,
+      `*Минимальный депозит:* от $51.\n\n` +
+      `Доступны два способа пополнения:\n\n` +
+      `⚡ *1. Мгновенный автоматический депозит (Рекомендуется):*\n` +
+      `• Выберите *TRON (TRC-20)* или *BNB Chain (BEP-20)*\n` +
+      `• Сгенерируйте уникальный адрес — баланс зачислится автоматически.\n` +
+      `🔗 ${SITE_URL}/dashboard/instant-deposit\n\n` +
+      `📝 *2. Ручной депозит и скриншот чека:*\n` +
+      `1️⃣ Откройте *Панель › Депозит*\n` +
+      `2️⃣ Выберите сеть (USDT BEP20, TRC20 и др.) и скопируйте адрес\n` +
+      `3️⃣ Переведите средства и загрузите скриншот перевода (проверка 5–15 минут).\n` +
+      `🔗 ${SITE_URL}/dashboard/deposit`,
+
+    automaticDeposit:
+      `⚡ *Мгновенное автоматическое пополнение — XSPY Trader*\n\n` +
+      `*Минимальный депозит:* $51 USDT | *Зачисление:* Автоматически в блокчейне\n\n` +
+      `📋 *Шаги:*\n` +
+      `1️⃣ Откройте *Мгновенный автоматический депозит*\n` +
+      `2️⃣ Выберите сеть *TRON (TRC-20)* или *BNB Chain (BEP-20)*\n` +
+      `3️⃣ Укажите сумму от *$51 USDT* и нажмите *Создать адрес для депозита*\n` +
+      `4️⃣ Переведите точную сумму — баланс пополнится автоматически!\n\n` +
+      `🌐 *Авто-депозит:* ${SITE_URL}/dashboard/instant-deposit`,
 
     trade:
       `📊 *Ежедневный трейдинг на платформе XSPY Trader*\n\n` +
@@ -896,9 +1174,9 @@ const FALLBACK_CONTENT: Record<
       `⏱️ *Сделка 45 сек:* *2.5% прибыли*\n` +
       `⏱️ *Сделка 60 сек:* *3% прибыли*\n\n` +
       `📋 *Как участвовать:*\n` +
-      `1️⃣ После анонса сделки перейдите в *Панель › Трейдинг*\n` +
-      `2️⃣ Укажите сумму и присоединитесь к раунду\n` +
-      `3️⃣ Прибыль мгновенно поступает на ваш баланс сразу после завершения таймера!\n\n` +
+      `1️⃣ Перейдите в *Трейдинг* и выберите актив (EUR/USD, GBP/USD, Gold)\n` +
+      `2️⃣ Укажите ставку (от $51) и длительность\n` +
+      `3️⃣ Нажмите *BUY* или *SELL* — прибыль зачисляется автоматически после завершения таймера!\n\n` +
       `💡 *Пример:* Вход на $100 в раунд 60 секунд приносит *$3 чистой прибыли* (Итого: $103).\n\n` +
       `🌐 *Страница трейдинга:* ${SITE_URL}/dashboard/trading`,
 
@@ -911,7 +1189,7 @@ const FALLBACK_CONTENT: Record<
       `💵 Инвестиция: $101 – $150 | 🔹 Доход в день: *1.8%* | ⏳ Срок: *18 дней*\n\n` +
       `3️⃣ *Пакет VIP:*\n` +
       `💵 Инвестиция: $151 – $200 | 🔹 Доход в день: *2.0%* | ⏳ Срок: *30 дней*\n\n` +
-      `🔹 *Система начислений:* Прибыль поступает каждые 24 часа. По завершении срока весь вложенный депозит возвращается на ваш счёт!\n\n` +
+      `🔹 *Система начислений:* Прибыль поступает каждые 24 часа, а по завершении срока весь депозит возвращается на баланс!\n\n` +
       `🌐 *Страница пакетов:* ${SITE_URL}/dashboard/packages`,
 
     referral:
@@ -926,32 +1204,30 @@ const FALLBACK_CONTENT: Record<
       `🔗 *Ваша партнёрская ссылка:* ${SITE_URL}/dashboard/referrals`,
 
     register:
-      `🚀 *Регистрация на XSPY Trader*\n\n` +
-      `Ваш путь к ежедневному доходу на трейдинге и майнинге!\n\n` +
-      `🌐 *Официальная ссылка:* 👉 ${OFFICIAL_REF_LINK} 👈\n\n` +
-      `💵 *Минимальный депозит:* $51\n` +
-      `💸 *Минимальный вывод:* $21 (комиссия всего 8%)\n` +
-      `📊 *Трейдинг:* от 2% до 3% за секунды\n` +
-      `⛏️ *Майнинг:* 1.5% - 2% в день + возврат депозита\n\n` +
+      `🚀 *Регистрация и активация аккаунта XSPY Trader*\n\n` +
+      `1️⃣ Откройте официальную ссылку: ${OFFICIAL_REF_LINK}\n` +
+      `2️⃣ Укажите имя, активный email и надёжный пароль\n` +
+      `3️⃣ Убедитесь, что *реферальный код* заполнен, и нажмите *Создать аккаунт*\n` +
+      `4️⃣ Введите *6-значный код* из письма для подтверждения аккаунта.\n\n` +
+      `💵 *Мин. депозит:* $51 | 💸 *Мин. вывод:* $21 (комиссия 8%)\n\n` +
       `🔗 *Регистрация:* ${OFFICIAL_REF_LINK}`,
 
     verify:
-      `🔐 *Безопасность и верификация на XSPY Trader*\n\n` +
-      `🛡️ *Подтверждение вывода:* Все операции вывода подтверждаются **исключительно кодом через Gmail OTP**.\n\n` +
-      `💬 *Привязка Telegram (Опционально для уведомлений):*\n` +
-      `Подключите бота [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot) для получения анонсов сделок и важных оповещений в Telegram.\n` +
-      `1️⃣ Нажмите *START* в боте\n` +
-      `2️⃣ Скопируйте свой *Chat ID*\n` +
-      `3️⃣ Вставьте в профиле: ${SITE_URL}/dashboard/profile и сохраните.\n\n` +
-      `⚠️ *Внимание:* Никогда не передавайте коды третьим лицам!`,
+      `🔐 *Настройка профиля, безопасность и Telegram — XSPY Trader*\n\n` +
+      `1️⃣ В разделе *Профиль › Редактировать* заполните и сохраните все личные данные.\n` +
+      `2️⃣ *Оповещения Telegram (Опционально):* Откройте [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot), нажмите *START*, скопируйте *Chat ID* и вставьте в профиле.\n` +
+      `3️⃣ *Безопасность:* Смена пароля и вывод подтверждаются исключительно кодом через *Gmail OTP*.\n\n` +
+      `🌐 *Профиль:* ${SITE_URL}/dashboard/profile`,
 
     defaultSupport:
       `🤖 *Официальная поддержка XSPY Trader*\n\n` +
-      `Приветствую! Я отвечу на любые вопросы по следующим темам:\n\n` +
+      `Приветствую! Я отвечу на любые вопросы и отправлю видео-инструкции:\n\n` +
       `📊 *Трейдинг (2% - 3%)*\n` +
       `⛏️ *Пакеты майнинга (1.5% - 2% в день, 7-30 дней)*\n` +
       `🤝 *Партнёрская программа (7% - 4% - 2%)*\n` +
-      `💰 *Депозит (от $51)* | 💸 *Вывод (от $21, комиссия 8%)*\n\n` +
+      `💰 *Депозит (от $51 — Авто и Ручной)*\n` +
+      `💸 *Вывод (от $21, комиссия 8%)*\n\n` +
+      `💡 Отправьте /videos чтобы посмотреть все видео-руководства!\n\n` +
       `🌐 *Регистрация:* ${OFFICIAL_REF_LINK}`,
   },
 };
@@ -961,159 +1237,65 @@ function getKeywordFallback(
   userMessage: string,
   lang: SupportedLang = "en"
 ): BotResponse {
-  const lower = userMessage.toLowerCase();
   const c = FALLBACK_CONTENT[lang] || FALLBACK_CONTENT.en;
+  const topic = detectVideoTopic(userMessage);
 
-  // 1. Withdrawal (Highest priority & includes OTP Bot link)
-  if (
-    lower.includes("withdraw") ||
-    lower.includes("سحب") ||
-    lower.includes("السحب") ||
-    lower.includes("اسحب") ||
-    lower.includes("طريق السحب") ||
-    lower.includes("retrait") ||
-    lower.includes("retirer") ||
-    lower.includes("auszahlung") ||
-    lower.includes("auszahlen") ||
-    lower.includes("abheben") ||
-    lower.includes("вывод") ||
-    lower.includes("вывести")
-  ) {
-    return {
-      text: c.withdraw,
-      replyMarkup: buildWithdrawalInlineKeyboard(lang),
-    };
+  switch (topic) {
+    case "withdraw":
+      return {
+        text: c.withdraw,
+        topic: "withdraw",
+        replyMarkup: buildTopicInlineKeyboard("withdraw", lang),
+      };
+    case "automatic_deposit":
+      return {
+        text: c.automaticDeposit,
+        topic: "automatic_deposit",
+        replyMarkup: buildTopicInlineKeyboard("automatic_deposit", lang),
+      };
+    case "manual_deposit":
+      return {
+        text: c.deposit,
+        topic: "manual_deposit",
+        replyMarkup: buildTopicInlineKeyboard("manual_deposit", lang),
+      };
+    case "trading":
+      return {
+        text: c.trade,
+        topic: "trading",
+        replyMarkup: buildTopicInlineKeyboard("trading", lang),
+      };
+    case "packages":
+      return {
+        text: c.package,
+        topic: "packages",
+        replyMarkup: buildTopicInlineKeyboard("packages", lang),
+      };
+    case "referrals":
+      return {
+        text: c.referral,
+        topic: "referrals",
+        replyMarkup: buildTopicInlineKeyboard("referrals", lang),
+      };
+    case "register":
+      return {
+        text: c.register,
+        topic: "register",
+        replyMarkup: buildTopicInlineKeyboard("register", lang),
+      };
+    case "profile":
+      return {
+        text: c.verify,
+        topic: "profile",
+        replyMarkup: buildTopicInlineKeyboard("profile", lang),
+      };
+    default:
+      return {
+        text: c.defaultSupport,
+        topic: null,
+        replyMarkup: buildVideoMenuKeyboard(lang),
+      };
   }
-
-  // 2. Deposit
-  if (
-    lower.includes("deposit") ||
-    lower.includes("إيداع") ||
-    lower.includes("ايداع") ||
-    lower.includes("شحن") ||
-    lower.includes("fund") ||
-    lower.includes("dépôt") ||
-    lower.includes("depot") ||
-    lower.includes("déposer") ||
-    lower.includes("deposer") ||
-    lower.includes("einzahlung") ||
-    lower.includes("einzahlen") ||
-    lower.includes("депозит") ||
-    lower.includes("пополнить")
-  ) {
-    return {
-      text: c.deposit,
-      replyMarkup: buildDepositInlineKeyboard(lang),
-    };
-  }
-
-  // 3. Trading
-  if (
-    lower.includes("trade") ||
-    lower.includes("trading") ||
-    lower.includes("تداول") ||
-    lower.includes("التداول") ||
-    lower.includes("صفقة") ||
-    lower.includes("صفقات") ||
-    lower.includes("trader") ||
-    lower.includes("handeln") ||
-    lower.includes("handel") ||
-    lower.includes("трейдинг") ||
-    lower.includes("торговля")
-  ) {
-    return {
-      text: c.trade,
-      replyMarkup: buildTradingInlineKeyboard(lang),
-    };
-  }
-
-  // 4. Mining Packages
-  if (
-    lower.includes("package") ||
-    lower.includes("mining") ||
-    lower.includes("باقة") ||
-    lower.includes("باقات") ||
-    lower.includes("تعدين") ||
-    lower.includes("استثمار") ||
-    lower.includes("forfait") ||
-    lower.includes("pack") ||
-    lower.includes("paket") ||
-    lower.includes("пакет") ||
-    lower.includes("майнинг")
-  ) {
-    return {
-      text: c.package,
-      replyMarkup: buildPackagesInlineKeyboard(lang),
-    };
-  }
-
-  // 5. Referrals
-  if (
-    lower.includes("referral") ||
-    lower.includes("refer") ||
-    lower.includes("invite") ||
-    lower.includes("إحالة") ||
-    lower.includes("احالة") ||
-    lower.includes("احالات") ||
-    lower.includes("فريق") ||
-    lower.includes("عمولة") ||
-    lower.includes("parrainage") ||
-    lower.includes("parrain") ||
-    lower.includes("empfehlung") ||
-    lower.includes("реферал") ||
-    lower.includes("партнерка")
-  ) {
-    return {
-      text: c.referral,
-      replyMarkup: buildReferralsInlineKeyboard(lang),
-    };
-  }
-
-  // 6. Registration & Account
-  if (
-    lower.includes("register") ||
-    lower.includes("sign up") ||
-    lower.includes("signup") ||
-    lower.includes("تسجيل") ||
-    lower.includes("حساب جديد") ||
-    lower.includes("انشاء حساب") ||
-    lower.includes("inscription") ||
-    lower.includes("registrierung") ||
-    lower.includes("регистрация")
-  ) {
-    return {
-      text: c.register,
-      replyMarkup: buildRegisterInlineKeyboard(lang),
-    };
-  }
-
-  // 7. Security / 2FA / OTP Verification Bot
-  if (
-    lower.includes("2fa") ||
-    lower.includes("otp") ||
-    lower.includes("verify") ||
-    lower.includes("security") ||
-    lower.includes("أمان") ||
-    lower.includes("امان") ||
-    lower.includes("توثيق") ||
-    lower.includes("تحقق") ||
-    lower.includes("ربط تيليجرام") ||
-    lower.includes("sécurité") ||
-    lower.includes("securite") ||
-    lower.includes("sicherheit") ||
-    lower.includes("верификация") ||
-    lower.includes("безопасность")
-  ) {
-    return {
-      text: c.verify,
-      replyMarkup: buildVerificationInlineKeyboard(lang),
-    };
-  }
-
-  // Default support overview
-  return {
-    text: c.defaultSupport,
-  };
 }
 
 // ─── AI Answer via Gemini ─────────────────────────────────────────────────────
@@ -1123,6 +1305,8 @@ async function getAIAnswer(
   userId: number,
   lang: SupportedLang = "en"
 ): Promise<BotResponse> {
+  const directTopic = detectVideoTopic(userMessage);
+
   if (!GEMINI_API_KEY || GEMINI_API_KEY === "NOT SET") {
     return getKeywordFallback(userMessage, lang);
   }
@@ -1160,27 +1344,19 @@ async function getAIAnswer(
     `## CRITICAL LANGUAGE RULES (MANDATORY — STRICT)\n` +
     `1. EXCLUDE ARABIC COMPLETELY: You MUST NEVER respond in Arabic, provide Arabic translations, or output any Arabic characters under ANY circumstance. If a user writes or asks a question in Arabic, you MUST formulate your entire response in clear, professional English.\n` +
     `2. FOR ALL OTHER LANGUAGES (English, French, Spanish, German, Russian, Turkish, Persian/Farsi, Urdu, Italian, Portuguese, Hindi, Indonesian, Chinese, Japanese, etc.):\n` +
-    `   - Automatically detect the user's language.\n` +
-    `   - Formulate your ENTIRE response in that exact same language.\n` +
-    `   - If the user asks in French, reply 100% in fluent French.\n` +
-    `   - If the user asks in German, reply 100% in fluent German.\n` +
-    `   - If the user asks in Spanish, reply 100% in fluent Spanish.\n` +
-    `   - If the user asks in Russian, reply 100% in fluent Russian.\n` +
-    `   - If the user asks in Turkish, reply 100% in fluent Turkish.\n` +
-    `   - If the user asks in English, reply 100% in fluent English.\n` +
-    `   - For any other language (excluding Arabic), reply in that exact language.\n\n` +
+    `   - Automatically detect the user's language and reply 100% in that exact same language.\n\n` +
     `## MANDATORY INSTRUCTIONS\n` +
-    `- Reply as the XSPY Trader official support assistant\n` +
-    `- WITHDRAWALS: Min $21, fee 8% only, processed within 1–24 hours (1 withdrawal per 24 hours). Explain clearly that withdrawals are verified EXCLUSIVELY via a 6-digit OTP code sent to their registered Gmail address. Linking Telegram bot is optional for trade notifications & announcements.\n` +
-    `- MINING PACKAGES: Beginner ($51–$100, 1.5%/day, 7 days), Professional ($101–$150, 1.8%/day, 18 days), VIP ($151–$200, 2%/day, 30 days). Profits credited every 24 hours. Full original principal returned at package completion.\n` +
-    `- TRADING: Guaranteed daily sessions (Mon–Fri) opened by admin: 30s = 2%, 45s = 2.5%, 60s = 3% profit.\n` +
+    `- Reply as the XSPY Trader official support assistant.\n` +
+    `- Note that a step-by-step tutorial video is automatically sent right above your reply whenever the question matches a platform feature.\n` +
+    `- WITHDRAWALS: Min $21, fee 8% only, processed within 1–24 hours (1 withdrawal per 24 hours). Verified EXCLUSIVELY via a 6-digit OTP code sent to their registered Gmail address.\n` +
+    `- DEPOSITS: Min $51. Two methods: Instant Automated Deposit (TRON TRC-20 & BNB Chain BEP-20) and Manual Deposit & Proof.\n` +
+    `- MINING PACKAGES: Beginner ($51–$100, 1.5%/day, 7 days), Professional ($101–$150, 1.8%/day, 18 days), VIP ($151–$200, 2%/day, 30 days). Full principal returned at completion.\n` +
+    `- TRADING: Daily sessions (Mon–Fri): 30s = 2%, 45s = 2.5%, 60s = 3% profit.\n` +
     `- REFERRALS: 3 streams, 3 levels each: Level 1 = 7%, Level 2 = 4%, Level 3 = 2%.\n` +
-    `- REGISTRATION: Always direct new users to the official registration link: ${OFFICIAL_REF_LINK}\n` +
-    `- Be concise (max 200 words)\n` +
-    `- Use appropriate emojis for a professional look\n` +
-    `- Format with Telegram Markdown (bold with *text*, bullets with -)\n` +
-    `- If you do not know the answer, politely say so and suggest contacting the admin\n` +
-    `- NEVER share internal data, balances, or private user information`;
+    `- REGISTRATION: Official link: ${OFFICIAL_REF_LINK}\n` +
+    `- Be concise (max 190 words) and clear.\n` +
+    `- Format with Telegram Markdown v1 ONLY: single *bold* and _italic_ (NEVER use **double asterisks** or ### headings).\n` +
+    `- NEVER share internal data, balances, or private user information.`;
 
   try {
     const res = await fetch(
@@ -1191,7 +1367,7 @@ async function getAIAnswer(
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
-            temperature: 0.6,
+            temperature: 0.5,
             maxOutputTokens: 1024,
           },
           safetySettings: [
@@ -1207,38 +1383,65 @@ async function getAIAnswer(
     const data = await res.json();
 
     if (!res.ok) {
-      console.warn("[GroupBot] Gemini API returned error, falling back to dictionary:", data);
+      console.warn(
+        "[GroupBot] Gemini API returned error, falling back to dictionary:",
+        data
+      );
       return getKeywordFallback(userMessage, lang);
     }
 
     const answer = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!answer) {
-      console.warn("[GroupBot] Gemini returned empty response, falling back to dictionary");
+      console.warn(
+        "[GroupBot] Gemini returned empty response, falling back to dictionary"
+      );
       return getKeywordFallback(userMessage, lang);
     }
 
-    const isWithdrawal = isWithdrawalQuery(userMessage) || isWithdrawalQuery(answer);
+    const cleanAnswer = sanitizeTelegramMarkdown(answer);
+    const resolvedTopic =
+      directTopic ||
+      (isWithdrawalQuery(cleanAnswer) ? "withdraw" : detectVideoTopic("", cleanAnswer));
+
     return {
-      text: answer.trim(),
-      ...(isWithdrawal ? { replyMarkup: buildWithdrawalInlineKeyboard(lang) } : {}),
+      text: cleanAnswer,
+      topic: resolvedTopic,
+      replyMarkup:
+        buildTopicInlineKeyboard(resolvedTopic, lang) ||
+        buildWelcomeInlineKeyboard(lang),
     };
   } catch (err) {
-    console.warn("[GroupBot] Gemini fetch error, using dictionary fallback:", err);
+    console.warn(
+      "[GroupBot] Gemini fetch error, using dictionary fallback:",
+      err
+    );
     return getKeywordFallback(userMessage, lang);
   }
 }
 
-// ─── Is This Message Directed at the Bot? ────────────────────────────────────
-function isQuestionForBot(text: string): boolean {
+// ─── Is This Message Directed at the Bot in a Group? ─────────────────────────
+function isQuestionForBot(message: any, text: string): boolean {
   const lower = text.toLowerCase();
 
-  // Explicit mention
+  // Explicit mention or bot command
   if (
     lower.includes("@xspy_ai_bot") ||
     lower.includes("@xspyaibot") ||
-    lower.includes("@xspybot")
-  )
+    lower.includes("@xspybot") ||
+    text.trim().startsWith("/")
+  ) {
     return true;
+  }
+
+  // Direct reply to a message from this bot
+  const replyFrom = message?.reply_to_message?.from;
+  if (
+    replyFrom?.is_bot &&
+    (replyFrom.id === BOT_ID ||
+      (replyFrom.username || "").toLowerCase() === "xspyaibot")
+  ) {
+    return true;
+  }
 
   // Question words in all supported languages
   const questionStarters = [
@@ -1274,6 +1477,8 @@ function isQuestionForBot(text: string): boolean {
     "بدي",
     "اريد",
     "أريد",
+    "ازاي",
+    "إزاي",
     // French
     "comment",
     "quand",
@@ -1298,7 +1503,6 @@ function isQuestionForBot(text: string): boolean {
     "cómo",
     "como",
     "qué",
-    "que",
     "cuándo",
     "cuando",
     "dónde",
@@ -1337,6 +1541,8 @@ function isQuestionForBot(text: string): boolean {
     "mining",
     "profit",
     "wallet",
+    "register",
+    "profile",
     // Arabic
     "إيداع",
     "ايداع",
@@ -1359,6 +1565,7 @@ function isQuestionForBot(text: string): boolean {
     "تحقق",
     "محفظة",
     "كود",
+    "تسجيل",
     // French
     "dépôt",
     "depot",
@@ -1379,7 +1586,6 @@ function isQuestionForBot(text: string): boolean {
     "paket",
     "empfehlung",
     "sicherheit",
-    "brieftasche",
     // Spanish
     "depósito",
     "deposito",
@@ -1408,14 +1614,24 @@ function isQuestionForBot(text: string): boolean {
   ];
 
   if (questionStarters.some((w) => lower.startsWith(w))) return true;
-  if (lower.includes("?") || lower.includes("؟") || lower.includes("¿") || lower.includes("❓")) return true;
+  if (
+    lower.includes("?") ||
+    lower.includes("؟") ||
+    lower.includes("¿") ||
+    lower.includes("❓")
+  )
+    return true;
   if (keywords.some((k) => lower.includes(k))) return true;
 
   return false;
 }
 
 // ─── Build Welcome Message ────────────────────────────────────────────────────
-function buildWelcomeMessage(memberName: string, lang: SupportedLang = "en"): string {
+function buildWelcomeMessage(
+  rawMemberName: string,
+  lang: SupportedLang = "en"
+): string {
+  const memberName = escapeMarkdownV1Name(rawMemberName);
   if (lang === "fr") {
     return (
       `🎉 *Bienvenue dans le groupe officiel XSPY Trader, ${memberName} !* 🚀\n\n` +
@@ -1470,7 +1686,6 @@ function buildWelcomeMessage(memberName: string, lang: SupportedLang = "en"): st
     );
   }
 
-  // Default English
   return (
     `🎉 *Welcome to the Official XSPY Trader Group, ${memberName}!* 🚀\n\n` +
     `We're thrilled to welcome you to our investment community. XSPY Trader offers:\n\n` +
@@ -1491,27 +1706,31 @@ function buildWelcomeMessage(memberName: string, lang: SupportedLang = "en"): st
 function buildWelcomeInlineKeyboard(lang: SupportedLang = "en") {
   const labels: Record<
     SupportedLang,
-    { register: string; open: string; profile: string }
+    { register: string; open: string; profile: string; videos: string }
   > = {
     en: {
       register: "🚀 Register Official Account",
       open: "🌐 Open Platform",
       profile: "👤 My Profile",
+      videos: "🎬 Video Tutorials",
     },
     fr: {
       register: "🚀 Inscription Officielle",
       open: "🌐 Visiter la Plateforme",
       profile: "👤 Mon Profil",
+      videos: "🎬 Tutoriels Vidéo",
     },
     de: {
       register: "🚀 Jetzt Registrieren",
       open: "🌐 Plattform öffnen",
       profile: "👤 Mein Profil",
+      videos: "🎬 Video-Anleitungen",
     },
     ru: {
       register: "🚀 Регистрация на платформе",
       open: "🌐 Открыть платформу",
       profile: "👤 Мой профиль",
+      videos: "🎬 Видео-инструкции",
     },
   };
   const l = labels[lang] || labels.en;
@@ -1522,6 +1741,7 @@ function buildWelcomeInlineKeyboard(lang: SupportedLang = "en") {
         { text: l.open, url: SITE_URL },
         { text: l.profile, url: `${SITE_URL}/dashboard/profile` },
       ],
+      [{ text: l.videos, callback_data: "menu_videos" }],
     ],
   };
 }
@@ -1534,6 +1754,38 @@ export async function POST(req: NextRequest) {
     // ── Handle callback queries (inline button presses) ──
     if (body.callback_query) {
       const cb = body.callback_query;
+      const data = String(cb.data || "");
+      const cbChatId = cb.message?.chat?.id;
+      const cbLang = detectLanguage("", cb.from?.language_code);
+
+      if (data === "menu_videos" && cbChatId) {
+        await callTelegram("answerCallbackQuery", { callback_query_id: cb.id });
+        const menuTitles: Record<SupportedLang, string> = {
+          en: "🎬 *XSPY Trader Video Tutorials*\nSelect any topic below to receive the step-by-step video guide:",
+          fr: "🎬 *Tutoriels Vidéo XSPY Trader*\nChoisissez un sujet ci-dessous pour recevoir le guide vidéo :",
+          de: "🎬 *XSPY Trader Video-Anleitungen*\nWählen Sie ein Thema für die passende Video-Anleitung:",
+          ru: "🎬 *Видео-инструкции XSPY Trader*\nВыберите нужную тему, чтобы получить пошаговое видео:",
+        };
+        await sendMessage(cbChatId, menuTitles[cbLang] || menuTitles.en, {
+          replyMarkup: buildVideoMenuKeyboard(cbLang),
+        });
+        return NextResponse.json({ ok: true });
+      }
+
+      if (data.startsWith("video_") && cbChatId) {
+        const topic = data.replace("video_", "") as VideoTopic;
+        if (TUTORIAL_VIDEOS[topic]) {
+          await callTelegram("answerCallbackQuery", {
+            callback_query_id: cb.id,
+            text: "Sending tutorial video...",
+          });
+          await sendTutorialVideo(BOT_TOKEN, cbChatId, topic, cbLang, {
+            replyMarkup: buildTopicInlineKeyboard(topic, cbLang),
+          });
+          return NextResponse.json({ ok: true });
+        }
+      }
+
       await callTelegram("answerCallbackQuery", { callback_query_id: cb.id });
       return NextResponse.json({ ok: true });
     }
@@ -1542,7 +1794,12 @@ export async function POST(req: NextRequest) {
     if (body.my_chat_member) {
       const memberUpdate = body.my_chat_member;
       const chat = memberUpdate.chat;
-      if (chat && (chat.type === "group" || chat.type === "supergroup" || chat.type === "channel")) {
+      if (
+        chat &&
+        (chat.type === "group" ||
+          chat.type === "supergroup" ||
+          chat.type === "channel")
+      ) {
         try {
           const { data: currentSetting } = await adminClient
             .from("system_settings")
@@ -1560,7 +1817,10 @@ export async function POST(req: NextRequest) {
             existing.push(newId);
             await adminClient
               .from("system_settings")
-              .upsert({ key: "telegram_group_chat_id", value: existing.join(", ") }, { onConflict: "key" });
+              .upsert(
+                { key: "telegram_group_chat_id", value: existing.join(", ") },
+                { onConflict: "key" }
+              );
           }
         } catch {}
       }
@@ -1572,6 +1832,7 @@ export async function POST(req: NextRequest) {
 
     const chatId = message.chat.id;
     const chatType = message.chat.type; // "group" | "supergroup" | "private"
+    const isGroup = chatType === "group" || chatType === "supergroup";
     const userId = message.from?.id;
     const userName = message.from?.first_name || "Member";
     const userLang = message.from?.language_code;
@@ -1583,18 +1844,14 @@ export async function POST(req: NextRequest) {
         if (member.is_bot) continue;
 
         // Routine group welcome messages are always in English
-        await sendMessage(
-          chatId,
-          buildWelcomeMessage(member.first_name, "en"),
-          {
-            replyMarkup: buildWelcomeInlineKeyboard("en"),
-          }
-        );
+        await sendMessage(chatId, buildWelcomeMessage(member.first_name, "en"), {
+          replyMarkup: buildWelcomeInlineKeyboard("en"),
+        });
       }
       return NextResponse.json({ ok: true });
     }
 
-    // ── Member left (clean acknowledgement, optional) ──────────────────────────
+    // ── Member left ────────────────────────────────────────────────────────────
     if (message.left_chat_member) {
       return NextResponse.json({ ok: true });
     }
@@ -1603,9 +1860,11 @@ export async function POST(req: NextRequest) {
     if (!text || !userId) return NextResponse.json({ ok: true });
 
     const detectedLang = detectLanguage(text, userLang);
+    const cmd = extractCommand(text);
+    const replyOpts = isGroup ? { replyToMessageId: messageId } : {};
 
-    // ── 0. GROUP PERSISTENCE: Auto-save Group Chat ID for broadcasts (append without overwriting) ──
-    if (chatType === "group" || chatType === "supergroup") {
+    // ── GROUP PERSISTENCE: Auto-save Group Chat ID for broadcasts ──────────────
+    if (isGroup) {
       try {
         const { data: currentSetting } = await adminClient
           .from("system_settings")
@@ -1631,146 +1890,304 @@ export async function POST(req: NextRequest) {
       } catch {}
     }
 
-    // ── 1. ANTI-FRAUD & IMPERSONATION GUARD (Groups) ──────────────────────────
-    if (
-      (chatType === "group" || chatType === "supergroup") &&
-      containsImpersonationAttempt(text)
-    ) {
-      await deleteMessage(chatId, messageId);
-      await muteUser(chatId, userId);
-      const siteBanned = await banUserOnSite(userId);
+    // ── 1. ANTI-FRAUD & IMPERSONATION GUARD (Groups — Skip Group Admins) ───────
+    if (isGroup && containsImpersonationAttempt(text)) {
+      const senderIsAdmin = await isGroupAdmin(chatId, userId);
+      if (!senderIsAdmin) {
+        await deleteMessage(chatId, messageId);
+        await muteUser(chatId, userId);
+        const siteBanned = await banUserOnSite(userId);
 
-      const warningText =
-        `🛡️ *Security Alert: Impersonation / Scam Attempt Blocked*\n\n` +
-        `Message deleted and @${message.from?.username || userName} has been muted for *24 hours* for impersonating platform staff or soliciting private contact.\n\n` +
-        `${siteBanned ? "🔒 Platform account temporarily suspended.\n\n" : ""}` +
-        `⚠️ *Critical Security Reminder:*\n` +
-        `• Official XSPY Trader staff will *NEVER direct message you first*.\n` +
-        `• NEVER share your Gmail OTP withdrawal code, passwords, or seed phrase with anyone.\n` +
-        `• Official support is provided strictly through verified platform channels.`;
+        const warningText =
+          `🛡️ *Security Alert: Impersonation / Scam Attempt Blocked*\n\n` +
+          `Message deleted and @${message.from?.username || userName} has been muted for *24 hours* for impersonating platform staff or soliciting private contact.\n\n` +
+          `${siteBanned ? "🔒 Platform account temporarily suspended.\n\n" : ""}` +
+          `⚠️ *Critical Security Reminder:*\n` +
+          `• Official XSPY Trader staff will *NEVER direct message you first*.\n` +
+          `• NEVER share your Gmail OTP withdrawal code, passwords, or seed phrase with anyone.\n` +
+          `• Official support is provided strictly through verified platform channels.`;
 
-      await sendMessage(chatId, warningText);
+        await sendMessage(chatId, warningText);
 
-      await logAdminNotification(
-        "fraud_detected",
-        "🛡️ Staff Impersonation / Phishing Blocked in Telegram Group",
-        `User @${message.from?.username || userName} (ID: ${userId}) triggered anti-fraud guard and was muted for 24h. Text: "${text.substring(0, 100)}"`,
-        { telegramUserId: userId, username: message.from?.username, chatId, textSample: text }
+        await logAdminNotification(
+          "fraud_detected",
+          "🛡️ Staff Impersonation / Phishing Blocked in Telegram Group",
+          `User @${message.from?.username || userName} (ID: ${userId}) triggered anti-fraud guard and was muted for 24h. Text: "${text.substring(0, 100)}"`,
+          {
+            telegramUserId: userId,
+            username: message.from?.username,
+            chatId,
+            textSample: text,
+          }
+        );
+
+        return NextResponse.json({ ok: true });
+      }
+    }
+
+    // ── 2. SPAM MODERATION: Detect external links in groups (Skip Group Admins)
+    if (isGroup && containsExternalLink(text)) {
+      const senderIsAdmin = await isGroupAdmin(chatId, userId);
+      if (!senderIsAdmin) {
+        await deleteMessage(chatId, messageId);
+        await muteUser(chatId, userId);
+        const siteBanned = await banUserOnSite(userId);
+
+        const warningText =
+          `⚠️ *Group Policy Violation*\n\n` +
+          `@${message.from?.username || userName} has been muted for *24 hours* for posting an external link.\n\n` +
+          `${siteBanned ? "🔒 Their platform account has also been temporarily suspended.\n\n" : ""}` +
+          `_Only links related to XSPY Trader are permitted in this group._`;
+
+        await sendMessage(chatId, warningText);
+
+        await logAdminNotification(
+          "spam_detected",
+          "🚨 Spam Detected in Telegram Group",
+          `User @${message.from?.username || userName} (Telegram ID: ${userId}) posted an external link and was muted for 24h.${siteBanned ? " Platform account suspended." : ""}`,
+          { telegramUserId: userId, username: message.from?.username, chatId }
+        );
+
+        return NextResponse.json({ ok: true });
+      }
+    }
+
+    // ── 3. QUICK-ACTION SHORTCUTS & COMMANDS (Private & Groups, with Video!) ───
+    if (cmd === "/videos") {
+      const menuTitles: Record<SupportedLang, string> = {
+        en: "🎬 *XSPY Trader Video Tutorials*\nSelect any topic below to receive the step-by-step video guide:",
+        fr: "🎬 *Tutoriels Vidéo XSPY Trader*\nChoisissez un sujet ci-dessous pour recevoir le guide vidéo :",
+        de: "🎬 *XSPY Trader Video-Anleitungen*\nWählen Sie ein Thema für die passende Video-Anleitung:",
+        ru: "🎬 *Видео-инструкции XSPY Trader*\nВыберите нужную тему, чтобы получить пошаговое видео:",
+      };
+      await sendMessage(chatId, menuTitles[detectedLang] || menuTitles.en, {
+        ...replyOpts,
+        replyMarkup: buildVideoMenuKeyboard(detectedLang),
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (isInstantDepositShortcut(cmd)) {
+      await sendTopicResponse(
+        chatId,
+        "automatic_deposit",
+        FALLBACK_CONTENT[detectedLang].automaticDeposit,
+        detectedLang,
+        {
+          ...replyOpts,
+          replyMarkup: buildDepositInlineKeyboard(detectedLang, "automatic"),
+        }
       );
-
       return NextResponse.json({ ok: true });
     }
 
-    // ── 2. SPAM MODERATION: Detect external links in groups ───────────────────
-    if (
-      (chatType === "group" || chatType === "supergroup") &&
-      containsExternalLink(text)
-    ) {
-      await deleteMessage(chatId, messageId);
-      await muteUser(chatId, userId);
-      const siteBanned = await banUserOnSite(userId);
-
-      const warningText =
-        `⚠️ *Group Policy Violation*\n\n` +
-        `@${message.from?.username || userName} has been muted for *24 hours* for posting an external link.\n\n` +
-        `${siteBanned ? "🔒 Their platform account has also been temporarily suspended.\n\n" : ""}` +
-        `_Only links related to XSPY Trader are permitted in this group._`;
-
-      await sendMessage(chatId, warningText);
-
-      await logAdminNotification(
-        "spam_detected",
-        "🚨 Spam Detected in Telegram Group",
-        `User @${message.from?.username || userName} (Telegram ID: ${userId}) posted an external link and was muted for 24h.${siteBanned ? " Platform account suspended." : ""}`,
-        { telegramUserId: userId, username: message.from?.username, chatId }
+    if (isDepositShortcut(text, cmd)) {
+      await sendTopicResponse(
+        chatId,
+        "manual_deposit",
+        FALLBACK_CONTENT[detectedLang].deposit,
+        detectedLang,
+        {
+          ...replyOpts,
+          replyMarkup: buildDepositInlineKeyboard(detectedLang, "manual"),
+        }
       );
-
       return NextResponse.json({ ok: true });
     }
 
-    // ── 3. QUICK-ACTION SHORTCUTS (Buttons & Commands) ────────────────────────
-    if (isDealsButton(text)) {
-      await sendMessage(chatId, FALLBACK_CONTENT[detectedLang].trade, {
-        replyMarkup: buildTradingInlineKeyboard(detectedLang),
+    if (isWithdrawShortcut(text, cmd)) {
+      await sendTopicResponse(
+        chatId,
+        "withdraw",
+        FALLBACK_CONTENT[detectedLang].withdraw,
+        detectedLang,
+        {
+          ...replyOpts,
+          replyMarkup: buildWithdrawalInlineKeyboard(detectedLang),
+        }
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (isDealsShortcut(text, cmd)) {
+      await sendTopicResponse(
+        chatId,
+        "trading",
+        FALLBACK_CONTENT[detectedLang].trade,
+        detectedLang,
+        {
+          ...replyOpts,
+          replyMarkup: buildTradingInlineKeyboard(detectedLang),
+        }
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (isPackagesShortcut(text, cmd)) {
+      await sendTopicResponse(
+        chatId,
+        "packages",
+        FALLBACK_CONTENT[detectedLang].package,
+        detectedLang,
+        {
+          ...replyOpts,
+          replyMarkup: buildPackagesInlineKeyboard(detectedLang),
+        }
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (isReferralShortcut(text, cmd)) {
+      await sendTopicResponse(
+        chatId,
+        "referrals",
+        FALLBACK_CONTENT[detectedLang].referral,
+        detectedLang,
+        {
+          ...replyOpts,
+          replyMarkup: buildReferralsInlineKeyboard(detectedLang),
+        }
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (isRegisterShortcut(text, cmd)) {
+      await sendTopicResponse(
+        chatId,
+        "register",
+        FALLBACK_CONTENT[detectedLang].register,
+        detectedLang,
+        {
+          ...replyOpts,
+          replyMarkup: buildRegisterInlineKeyboard(detectedLang),
+        }
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (isProfileShortcut(cmd)) {
+      await sendTopicResponse(
+        chatId,
+        "profile",
+        FALLBACK_CONTENT[detectedLang].verify,
+        detectedLang,
+        {
+          ...replyOpts,
+          replyMarkup: buildVerificationInlineKeyboard(detectedLang),
+        }
+      );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (cmd === "/help" || cmd === "/support") {
+      const helpTexts: Record<SupportedLang, string> = {
+        fr:
+          `🆘 *Commandes disponibles et aide*\n\n` +
+          `/videos — Tous les tutoriels vidéo\n` +
+          `/deposit — Guide dépôt manuel & instantané\n` +
+          `/instant — Dépôt automatisé instantané\n` +
+          `/withdraw — Guide de retrait et portefeuille\n` +
+          `/deals — Sessions de trading quotidiennes\n` +
+          `/packages — Packs de minage quotidien\n` +
+          `/referral — Programme de parrainage\n` +
+          `/profile — Profil, sécurité & alertes\n\n` +
+          `Ou posez directement votre question dans votre langue !`,
+
+        de:
+          `🆘 *Verfügbare Befehle & Hilfe*\n\n` +
+          `/videos — Alle Video-Anleitungen\n` +
+          `/deposit — Einzahlungs-Anleitung (Manuell & Sofort)\n` +
+          `/instant — Sofortige automatische Einzahlung\n` +
+          `/withdraw — Auszahlungs-Anleitung & Wallet\n` +
+          `/deals — Tägliche Trading-Runden\n` +
+          `/packages — Mining- & Anlagepakete\n` +
+          `/referral — Partnerprogramm\n` +
+          `/profile — Profil, Sicherheit & Alerts\n\n` +
+          `Oder stellen Sie einfach Ihre Frage direkt in Ihrer Sprache!`,
+
+        ru:
+          `🆘 *Доступные команды и помощь*\n\n` +
+          `/videos — Все видео-инструкции\n` +
+          `/deposit — Пополнение (Ручное и Авто)\n` +
+          `/instant — Мгновенный авто-депозит\n` +
+          `/withdraw — Вывод средств и кошелёк\n` +
+          `/deals — Ежедневный трейдинг\n` +
+          `/packages — Пакеты майнинга\n` +
+          `/referral — Партнёрская программа\n` +
+          `/profile — Профиль и безопасность\n\n` +
+          `Или просто задайте вопрос своими словами!`,
+
+        en:
+          `🆘 *Available Commands & Video Guides*\n\n` +
+          `/videos — Browse all 8 step-by-step video guides\n` +
+          `/deposit — Manual & instant deposit guide\n` +
+          `/instant — Instant automated crypto deposit\n` +
+          `/withdraw — Withdrawal steps & wallet setup\n` +
+          `/deals — Daily binary trading deals\n` +
+          `/packages — Cloud mining investment plans\n` +
+          `/referral — 3-tier referral commissions\n` +
+          `/profile — Profile setup, password & Telegram alerts\n\n` +
+          `Or simply ask me any question in plain language — I'll send both the written guide and the matching video!`,
+      };
+
+      await sendMessage(chatId, helpTexts[detectedLang] || helpTexts.en, {
+        ...replyOpts,
+        replyMarkup: buildVideoMenuKeyboard(detectedLang),
       });
       return NextResponse.json({ ok: true });
     }
 
-    if (isPackagesButton(text)) {
-      await sendMessage(chatId, FALLBACK_CONTENT[detectedLang].package, {
-        replyMarkup: buildPackagesInlineKeyboard(detectedLang),
-      });
-      return NextResponse.json({ ok: true });
-    }
-
-    if (isReferralButton(text)) {
-      await sendMessage(chatId, FALLBACK_CONTENT[detectedLang].referral, {
-        replyMarkup: buildReferralsInlineKeyboard(detectedLang),
-      });
-      return NextResponse.json({ ok: true });
-    }
-
-    if (isRegisterButton(text)) {
-      await sendMessage(chatId, FALLBACK_CONTENT[detectedLang].register, {
-        replyMarkup: buildRegisterInlineKeyboard(detectedLang),
-      });
-      return NextResponse.json({ ok: true });
-    }
-
-    // ── 4. PRIVATE MESSAGES: Always respond ───────────────────────────────────
+    // ── 4. PRIVATE MESSAGES ───────────────────────────────────────────────────
     if (chatType === "private") {
-      if (text.trim() === "/start") {
+      if (cmd === "/start") {
+        const safeName = escapeMarkdownV1Name(userName);
         const welcomeTexts: Record<SupportedLang, string> = {
           fr:
-            `👋 *Bienvenue sur l'assistance officielle XSPY Trader, ${userName} !* 🚀\n\n` +
-            `Je suis votre assistant IA disponible 24h/24 et 7j/7. Voici comment je peux vous aider :\n\n` +
-            `📥 *Dépôts* — Comment recharger votre compte\n` +
-            `📤 *Retraits* — Démarches et activation du bot de vérification\n` +
-            `📈 *Trading* — Participer aux sessions quotidiennes\n` +
+            `👋 *Bienvenue sur l'assistance officielle XSPY Trader, ${safeName} !* 🚀\n\n` +
+            `Je suis votre assistant IA disponible 24h/24 et 7j/7 avec des guides détaillés et *tutoriels vidéo* :\n\n` +
+            `📥 *Dépôts* — Instantané (TRC-20/BEP-20) & Manuel\n` +
+            `📤 *Retraits* — Étapes et validation Gmail OTP\n` +
+            `📈 *Trading* — Sessions quotidiennes garanties\n` +
             `⛏️ *Packs d'investissement* — Revenus passifs quotidiens\n` +
             `👥 *Parrainage* — Commissions sur 3 niveaux\n` +
-            `🔐 *Sécurité (2FA)* — Protection via [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot)\n` +
-            `👤 *Profil & Compte* — Finaliser votre vérification\n\n` +
-            `💡 Posez votre question et je vous répondrai instantanément !\n\n` +
+            `👤 *Profil & Sécurité* — Configuration & alertes [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot)\n\n` +
+            `💡 Posez votre question et je vous répondrai avec l'explication complète + la vidéo correspondante !\n\n` +
             `🌐 *Plateforme :* ${SITE_URL}`,
 
           de:
-            `👋 *Willkommen beim offiziellen XSPY Trader Support, ${userName}!* 🚀\n\n` +
-            `Ich bin Ihr 24/7 KI-Assistent. Hierbei kann ich Ihnen helfen:\n\n` +
-            `📥 *Einzahlungen* — Guthaben aufladen\n` +
-            `📤 *Auszahlungen* — Ablauf & Verifizierungs-Bot\n` +
-            `📈 *Trading* — Teilnahme an täglichen Admin-Trades\n` +
+            `👋 *Willkommen beim offiziellen XSPY Trader Support, ${safeName}!* 🚀\n\n` +
+            `Ich bin Ihr 24/7 KI-Assistent mit Text- & *Video-Anleitungen*:\n\n` +
+            `📥 *Einzahlungen* — Sofort (TRC-20/BEP-20) & Manuell\n` +
+            `📤 *Auszahlungen* — Ablauf & Gmail OTP Schutz\n` +
+            `📈 *Trading* — Tägliche Admin-Runden\n` +
             `⛏️ *Mining-Pakete* — Tägliche passive Erträge\n` +
             `👥 *Partnerprogramm* — Provisionen auf 3 Ebenen\n` +
-            `🔐 *Sicherheit & 2FA* — Schutz über [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot)\n` +
-            `👤 *Profil & Konto* — Verifizierung & Einstellungen\n\n` +
-            `💡 Stellen Sie einfach Ihre Frage, ich antworte sofort!\n\n` +
+            `👤 *Profil & Sicherheit* — Einrichtung & Alerts über [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot)\n\n` +
+            `💡 Stellen Sie Ihre Frage — Sie erhalten die Anleitung + das passende Video!\n\n` +
             `🌐 *Plattform:* ${SITE_URL}`,
 
           ru:
-            `👋 *Добро пожаловать в официальную поддержку XSPY Trader, ${userName}!* 🚀\n\n` +
-            `Я ваш персональный ассистент, доступный 24/7. Чем я могу помочь:\n\n` +
-            `📥 *Депозиты* — Пополнение баланса\n` +
-            `📤 *Вывод средств* — Инструкция и привязка бота верификации\n` +
-            `📈 *Трейдинг* — Участие в ежедневных торговых раундах\n` +
+            `👋 *Добро пожаловать в официальную поддержку XSPY Trader, ${safeName}!* 🚀\n\n` +
+            `Я ваш ассистент 24/7 с подробными ответами и *видео-инструкциями*:\n\n` +
+            `📥 *Депозиты* — Мгновенный (TRC-20/BEP-20) и ручной\n` +
+            `📤 *Вывод средств* — Инструкция и Gmail OTP защита\n` +
+            `📈 *Трейдинг* — Ежедневные торговые раунды\n` +
             `⛏️ *Пакеты майнинга* — Ежедневный пассивный доход\n` +
             `👥 *Рефералы* — Трёхуровневая партнёрская программа\n` +
-            `🔐 *Безопасность (2FA)* — Защита через [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot)\n` +
-            `👤 *Профиль и аккаунт* — Верификация и настройки\n\n` +
-            `💡 Просто напишите свой вопрос, и я отвечу сразу!\n\n` +
+            `👤 *Профиль и безопасность* — Настройка и оповещения [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot)\n\n` +
+            `💡 Задайте любой вопрос — и я сразу отправлю ответ вместе с обучающим видео!\n\n` +
             `🌐 *Платформа:* ${SITE_URL}`,
 
           en:
-            `👋 *Welcome to XSPY Trader AI Support, ${userName}!* 🚀\n\n` +
-            `I'm the official 24/7 support assistant for *XSPY Trader*. Here's what I can help you with:\n\n` +
-            `📥 *Deposits* — How to fund your account\n` +
-            `📤 *Withdrawals* — How to withdraw your earnings\n` +
-            `📈 *Trading* — How binary options trading works\n` +
-            `⛏️ *Mining Packages* — Daily ROI investment packages\n` +
-            `👥 *Referrals* — Earn commissions by inviting friends\n` +
-            `🔐 *Security & 2FA* — Keep your account safe with [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot)\n` +
-            `👤 *Account & Profile* — Registration, KYC, and profile setup\n\n` +
-            `Just type your question and I'll answer immediately! 💡\n\n` +
+            `👋 *Welcome to XSPY Trader AI Support, ${safeName}!* 🚀\n\n` +
+            `I'm your 24/7 assistant for *XSPY Trader* — ask any question and I'll reply with both a clear guide and the matching *tutorial video*:\n\n` +
+            `📥 *Deposits* — Instant Automated (TRC-20/BEP-20) & Manual\n` +
+            `📤 *Withdrawals* — Wallet setup & Gmail OTP payouts\n` +
+            `📈 *Trading* — Daily binary options sessions\n` +
+            `⛏️ *Mining Packages* — Daily ROI investment plans\n` +
+            `👥 *Referrals* — 3-tier team commissions\n` +
+            `👤 *Account & Security* — Profile setup & [@XSpyTraderOtp_bot](https://t.me/XSpyTraderOtp_bot) alerts\n\n` +
+            `Just type your question below or tap any quick button! 💡\n\n` +
             `🌐 *Platform:* ${SITE_URL}`,
         };
 
@@ -1779,63 +2196,15 @@ export async function POST(req: NextRequest) {
         });
 
         const quickNavText: Record<SupportedLang, string> = {
-          en: "👇 *Quick Navigation Links (or select an option below):*",
-          fr: "👇 *Liens d'accès rapide (ou choisissez ci-dessous) :*",
-          de: "👇 *Schnellzugriff-Links (oder wählen Sie unten) :*",
-          ru: "👇 *Быстрые ссылки на платформу (или выберите внизу):*",
+          en: "👇 *Quick Navigation & Video Tutorials:*",
+          fr: "👇 *Accès rapide & Tutoriels Vidéo :*",
+          de: "👇 *Schnellzugriff & Video-Anleitungen :*",
+          ru: "👇 *Быстрые ссылки и видео-инструкции:*",
         };
 
         await sendMessage(chatId, quickNavText[detectedLang] || quickNavText.en, {
           replyMarkup: buildWelcomeInlineKeyboard(detectedLang),
         });
-        return NextResponse.json({ ok: true });
-      }
-
-      if (text.trim() === "/help") {
-        const helpTexts: Record<SupportedLang, string> = {
-          fr:
-            `🆘 *Commandes disponibles et aide*\n\n` +
-            `/start — Message de bienvenue et aperçu\n` +
-            `/help — Afficher ce menu d'aide\n\n` +
-            `Ou posez directement votre question dans votre langue !\n\n` +
-            `Exemples :\n` +
-            `• "Comment faire un retrait ?"\n` +
-            `• "Comment fonctionne le trading ?"\n` +
-            `• "Activer le bot de vérification"`,
-
-          de:
-            `🆘 *Verfügbare Befehle & Hilfe*\n\n` +
-            `/start — Willkommensnachricht & Übersicht\n` +
-            `/help — Dieses Hilfemenü anzeigen\n\n` +
-            `Oder stellen Sie einfach Ihre Frage in Ihrer Sprache!\n\n` +
-            `Beispiele:\n` +
-            `• "Wie kann ich auszahlen?"\n` +
-            `• "Wie funktioniert das Trading?"\n` +
-            `• "Verifizierungs-Bot einrichten"`,
-
-          ru:
-            `🆘 *Доступные команды и помощь*\n\n` +
-            `/start — Приветственное сообщение и обзор\n` +
-            `/help — Меню помощи\n\n` +
-            `Или просто задайте вопрос своими словами!\n\n` +
-            `Примеры:\n` +
-            `• "Как вывести деньги?"\n` +
-            `• "Как пополнить баланс?"\n` +
-            `• "Как работает трейдинг?"`,
-
-          en:
-            `🆘 *Available Commands*\n\n` +
-            `/start — Welcome message & overview\n` +
-            `/help — Show this help menu\n\n` +
-            `Or simply ask me any question in plain language!\n\n` +
-            `Examples:\n` +
-            `• "How do I withdraw?"\n` +
-            `• "How to deposit crypto?"\n` +
-            `• "How does trading work?"\n` +
-            `• "How to link verification bot?"`,
-        };
-
-        await sendMessage(chatId, helpTexts[detectedLang] || helpTexts.en);
         return NextResponse.json({ ok: true });
       }
 
@@ -1855,15 +2224,23 @@ export async function POST(req: NextRequest) {
       }
 
       const response = await getAIAnswer(text, userName, userId, detectedLang);
-      await sendMessage(chatId, response.text, {
-        replyMarkup: response.replyMarkup,
-      });
+      await sendTopicResponse(
+        chatId,
+        response.topic,
+        response.text,
+        detectedLang,
+        {
+          replyMarkup: response.replyMarkup,
+        }
+      );
       return NextResponse.json({ ok: true });
     }
 
-    // ── 3. GROUP MESSAGES: Respond to questions & mentions ────────────────────
-    if (chatType === "group" || chatType === "supergroup") {
-      if (!isQuestionForBot(text)) return NextResponse.json({ ok: true });
+    // ── 5. GROUP MESSAGES: Respond to questions, replies to bot & mentions ─────
+    if (isGroup) {
+      if (!isQuestionForBot(message, text)) {
+        return NextResponse.json({ ok: true });
+      }
 
       // Rate limit per user in groups
       if (isRateLimited(userId)) {
@@ -1883,10 +2260,17 @@ export async function POST(req: NextRequest) {
         userId,
         detectedLang
       );
-      await sendMessage(chatId, response.text, {
-        replyToMessageId: messageId,
-        replyMarkup: response.replyMarkup,
-      });
+
+      await sendTopicResponse(
+        chatId,
+        response.topic,
+        response.text,
+        detectedLang,
+        {
+          replyToMessageId: messageId,
+          replyMarkup: response.replyMarkup,
+        }
+      );
     }
 
     return NextResponse.json({ ok: true });
@@ -1895,4 +2279,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false }, { status: 500 });
   }
 }
-

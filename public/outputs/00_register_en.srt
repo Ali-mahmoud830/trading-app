@@ -1,0 +1,39 @@
+1
+00:00:00,080 --> 00:00:02,240
+Welcome to XSPY Trader.
+
+2
+00:00:04,159 --> 00:00:10,851
+Welcome to XSPY Trader. Let us walk through how to create your account and verify your email.
+
+3
+00:00:10,891 --> 00:00:14,825
+First, enter your full name in the Username field.
+
+4
+00:00:14,865 --> 00:00:21,092
+Next, enter your active email address. Your verification code will be sent here.
+
+5
+00:00:21,132 --> 00:00:25,826
+Create a strong password of at least eight characters using letters, numbers, and symbols.
+
+6
+00:00:25,866 --> 00:00:31,429
+Now enter your Referral Code. This field is mandatory and required to complete your registration.
+
+7
+00:00:31,469 --> 00:00:36,953
+Review your details, then click Create Account. A six-digit code will be sent to your email.
+
+8
+00:00:36,993 --> 00:00:42,962
+You are automatically redirected to the Verify Your Email page. Check your inbox for the six-digit code.
+
+9
+00:00:43,002 --> 00:00:49,015
+Enter the six-digit code into the Verification Code field. If it does not arrive, click Resend Code.
+
+10
+00:00:49,055 --> 00:00:55,400
+Finally, click Verify Account to activate your profile and access your trading dashboard.
