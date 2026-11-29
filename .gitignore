@@ -37,5 +37,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Large video tutorial files (served from Vercel static / CDN, not tracked in git)
+
+# Large video tutorial files (hosted on Supabase Storage public CDN)
 public/outputs/*.mp4

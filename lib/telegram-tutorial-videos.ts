@@ -309,10 +309,22 @@ export function detectVideoTopic(
   return classify(userMessage) || (fallbackText ? classify(fallbackText) : null);
 }
 
+const SUPABASE_STORAGE_BASE = (
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  "https://asxvwtqfnpsabyjaafwc.supabase.co"
+).replace(/\/+$/, "");
+
+function getVideoCandidateUrls(filename: string): string[] {
+  return [
+    `${SUPABASE_STORAGE_BASE}/storage/v1/object/public/tutorial-videos/${filename}`,
+    `${SITE_URL}/outputs/${filename}`,
+  ];
+}
+
 /**
  * Sends the matching tutorial video via Telegram Bot API:
  * 1) Reuses cached Telegram file_id if available (instant).
- * 2) Sends via canonical HTTPS URL (https://www.xspy-trader.com/outputs/...) with streaming support.
+ * 2) Sends via public HTTPS CDN URLs (Supabase Storage CDN -> canonical SITE_URL) with streaming support.
  * 3) Falls back to direct multipart upload from public/outputs/... if URL fetch fails.
  */
 export async function sendTutorialVideo(
@@ -358,22 +370,22 @@ export async function sendTutorialVideo(
       videoFileIdCache.delete(topic);
     }
 
-    // 2. Try canonical HTTPS CDN URL
-    const videoUrl = `${SITE_URL}/outputs/${meta.filename}`;
-    let urlRes = await sendViaJson(videoUrl, true);
-    if (!urlRes?.ok && urlRes?.description?.toLowerCase().includes("parse")) {
-      urlRes = await sendViaJson(videoUrl, false);
+    // 2. Try CDN HTTPS URLs (Supabase Storage public CDN, then canonical site URL)
+    for (const videoUrl of getVideoCandidateUrls(meta.filename)) {
+      let urlRes = await sendViaJson(videoUrl, true);
+      if (!urlRes?.ok && urlRes?.description?.toLowerCase().includes("parse")) {
+        urlRes = await sendViaJson(videoUrl, false);
+      }
+      if (urlRes?.ok) {
+        const fid = urlRes.result?.video?.file_id;
+        if (fid) videoFileIdCache.set(topic, fid);
+        return true;
+      }
+      console.warn(
+        `[TutorialVideo] URL sendVideo failed for ${videoUrl}:`,
+        urlRes?.description
+      );
     }
-    if (urlRes?.ok) {
-      const fid = urlRes.result?.video?.file_id;
-      if (fid) videoFileIdCache.set(topic, fid);
-      return true;
-    }
-
-    console.warn(
-      `[TutorialVideo] URL sendVideo failed for ${meta.filename}, trying multipart upload:`,
-      urlRes?.description
-    );
 
     // 3. Fallback: direct multipart upload from local public/outputs
     const filePath = path.join(process.cwd(), "public", "outputs", meta.filename);
