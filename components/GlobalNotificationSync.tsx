@@ -61,6 +61,8 @@ function resolveTargetPath(type: string): string {
   }
 }
 
+let sharedAudioCtx: AudioContext | null = null;
+
 function playAlertChime() {
   try {
     const AudioContextClass =
@@ -68,18 +70,23 @@ function playAlertChime() {
       (window as unknown as { webkitAudioContext?: typeof AudioContext })
         .webkitAudioContext;
     if (!AudioContextClass) return;
-    const ctx = new AudioContextClass();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
+    if (!sharedAudioCtx) {
+      sharedAudioCtx = new AudioContextClass();
+    }
+    if (sharedAudioCtx.state === "suspended") {
+      void sharedAudioCtx.resume();
+    }
+    const osc = sharedAudioCtx.createOscillator();
+    const gain = sharedAudioCtx.createGain();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
-    gain.gain.setValueAtTime(0.1, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32);
+    osc.frequency.setValueAtTime(587.33, sharedAudioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, sharedAudioCtx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.1, sharedAudioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, sharedAudioCtx.currentTime + 0.32);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sharedAudioCtx.destination);
     osc.start();
-    osc.stop(ctx.currentTime + 0.32);
+    osc.stop(sharedAudioCtx.currentTime + 0.32);
   } catch {}
 }
 
@@ -197,8 +204,15 @@ export default function GlobalNotificationSync() {
   useEffect(() => {
     if (!user?.id) return;
 
-    void syncRecentNotifications();
-    const poll = setInterval(syncRecentNotifications, 20_000);
+    // Defer initial notification sync so page rendering & hydration finish first
+    const initTimer = setTimeout(() => {
+      void syncRecentNotifications();
+    }, 1500);
+    const poll = setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) {
+        void syncRecentNotifications();
+      }
+    }, 45_000);
 
     const channel = supabase
       .channel(`global-phone-notifs-${user.id}`)
@@ -222,6 +236,7 @@ export default function GlobalNotificationSync() {
       .subscribe();
 
     return () => {
+      clearTimeout(initTimer);
       clearInterval(poll);
       void supabase.removeChannel(channel);
     };

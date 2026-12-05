@@ -285,9 +285,9 @@ export default function ProfileClient({ user, profile, preferences }: ProfileCli
   }, [user]);
 
   // Fetch activity
-  const fetchActivity = useCallback(async () => {
+  const fetchActivity = useCallback(async (isInitial = false) => {
     if (!user) return;
-    setActivityLoading(true);
+    if (isInitial) setActivityLoading(true);
     try {
       const [depRes, wdRes, tradeRes, profRes] = await Promise.all([
         supabase.from("deposits").select("id, amount, status, created_at").eq("uid", user.id).order("created_at", { ascending: false }).limit(8),
@@ -302,15 +302,19 @@ export default function ProfileClient({ user, profile, preferences }: ProfileCli
         setBalance(Number(profRes.data.balance) || 0);
       }
     } finally {
-      setActivityLoading(false);
+      if (isInitial) setActivityLoading(false);
     }
   }, [user]);
 
-  useEffect(() => { fetchActivity(); }, [fetchActivity]);
+  useEffect(() => { fetchActivity(true); }, [fetchActivity]);
 
   useEffect(() => {
     if (!user) return;
-    const interval = setInterval(() => fetchActivity(), 5000);
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && !document.hidden) {
+        void fetchActivity(false);
+      }
+    }, 30000);
     return () => clearInterval(interval);
   }, [user, fetchActivity]);
 

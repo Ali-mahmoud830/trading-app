@@ -116,53 +116,52 @@ export default function DashboardClient({
   // ------------------ Fetch Data ------------------
   const fetchUserData = async () => {
     try {
-      const { data: profileData } = await supabase
-        .from("user_profiles")
-        .select("balance, total_referrals, total_trades")
-        .eq("uid", userId)
-        .single();
+      const [
+        { data: profileData },
+        { data: walletsData },
+        { data: tradesRows },
+        { count: tradesCount },
+        { data: packagesData },
+        { data: userPackagesData },
+      ] = await Promise.all([
+        supabase
+          .from("user_profiles")
+          .select("balance, total_referrals, total_trades")
+          .eq("uid", userId)
+          .single(),
+        supabase.from("user_wallets").select("*").eq("user_id", userId),
+        supabase
+          .from("trades")
+          .select(
+            "id, asset, type, amount, profit_loss, created_at, roi_percentage, result"
+          )
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(4),
+        supabase
+          .from("trades")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", userId),
+        supabase
+          .from("investment_packages")
+          .select("*")
+          .eq("is_active", true)
+          .limit(3),
+        supabase
+          .from("user_package_purchases")
+          .select(`*, package:investment_packages(*)`)
+          .eq("user_id", userId)
+          .in("status", ["active", "running"]),
+      ]);
+
       if (profileData) {
-        setProfile(profileData);
+        setProfile({ ...profileData, total_trades: tradesCount ?? profileData.total_trades });
         setLiveBalance(Number(profileData.balance) || 0);
       }
-
-      const { data: walletsData } = await supabase
-        .from("user_wallets")
-        .select("*")
-        .eq("user_id", userId);
       setWallets(walletsData || []);
-
-      const { data: tradesRows } = await supabase
-        .from("trades")
-        .select(
-          "id, asset, type, amount, profit_loss, created_at, roi_percentage, result"
-        )
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false })
-        .limit(4);
       setRecentTrades(tradesRows || []);
-
-      const { count: tradesCount } = await supabase
-        .from("trades")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userId);
       setTotalTradesCount(tradesCount ?? 0);
-      setProfile((prev) =>
-        prev ? { ...prev, total_trades: tradesCount ?? 0 } : prev
-      );
-
-      const { data: packagesData } = await supabase
-        .from("investment_packages")
-        .select("*")
-        .eq("is_active", true)
-        .limit(3);
       setPackages(packagesData || []);
-
-      const { data: userPackagesData } = await supabase
-        .from("user_package_purchases")
-        .select(`*, package:investment_packages(*)`)
-        .eq("user_id", userId)
-        .in("status", ["active", "running"]);
       setUserPackages(userPackagesData || []);
     } catch (err) {
       console.error("[Dashboard] fetchUserData exception:", err);

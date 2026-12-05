@@ -7,103 +7,67 @@ export default function ProtectionScript() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    // نؤخر بداية العمل قليلاً حتى تنتهي عملية الـ hydration (تجنّب تعديل DOM قبل الهيدرِيت).
     const startTimer = window.setTimeout(() => {
       try {
-        // وضع السمات الأساسية لمنع الترجمة
         document.documentElement.setAttribute("translate", "no");
         document.body.setAttribute("translate", "no");
         document.body.setAttribute("data-translate-protected", "true");
 
-        // محددات لإيجاد عناصر Google Translate الشائعة
-        const selectors = [
-          '[class*="goog-"]',
-          '[id*="goog-"]',
-          '[class*="google-translate"]',
-          '[id*="google-translate"]',
-          '#goog-gt-tt',
-          '.goog-te-banner-frame',
-          '.goog-te-spinner',
-          'iframe.goog-te-menu-frame',
-          '.goog-tooltip',
-          '.goog-text-highlight',
-        ];
-
-        // دالة تتحقق إذا العنصر داخل React root (لا نفعل شيئاً لأجل عناصر React)
-        const isInsideReactRoot = (el: Node | null) => {
-          if (!(el instanceof Element)) return false;
-          return !!el.closest(
-            "[data-react-component], [data-reactroot], #__next, #__react-root"
+        const isGoogleTranslateNode = (el: Element): boolean => {
+          const id = el.id || "";
+          const cls = typeof el.className === "string" ? el.className : "";
+          return (
+            id === "goog-gt-tt" ||
+            id.includes("google-translate") ||
+            id.startsWith("goog-") ||
+            cls.includes("goog-te-") ||
+            cls.includes("skiptranslate") ||
+            cls.includes("google-translate")
           );
         };
 
-        // نخفي فقط العناصر *الخارجية* (خارج شجرة React) — لا نلمس عناصر داخل roots
-        const hideOrRemoveNode = (n: Node) => {
-          if (!(n instanceof Element)) return;
-          try {
-            if (isInsideReactRoot(n) || isInsideReactRoot(n.parentElement)) {
-              // إذا داخل React → نتركها (عدم التعديل يمنع الـ hydration mismatch)
-              return;
-            }
-            // إخفاء آمن خارج React
-            (n as HTMLElement).style?.setProperty("display", "none", "important");
-            (n as HTMLElement).setAttribute("data-translate-hidden", "true");
-          } catch {
-            try {
-              n.parentNode?.removeChild(n);
-            } catch {
-              // swallow
+        // Check only direct children of document.body so React subtrees are never scanned
+        const cleanBodyOverlays = () => {
+          const children = document.body.children;
+          for (let i = 0; i < children.length; i++) {
+            const child = children[i] as HTMLElement;
+            if (!child || child.id === "__next") continue;
+            if (isGoogleTranslateNode(child)) {
+              child.style.setProperty("display", "none", "important");
+              child.setAttribute("data-translate-hidden", "true");
             }
           }
         };
 
-        const removeGoogleNodes = (root: Node) => {
-          if (!(root instanceof Element)) return;
-          selectors.forEach((sel) => {
-            root.querySelectorAll(sel).forEach((n) => hideOrRemoveNode(n));
-          });
-        };
+        cleanBodyOverlays();
 
-        // مراقب بسيط، لكن نحصر المراقبة ونستعمل فلاتر صفات محددة
+        // Observe ONLY direct body additions (subtree: false -> zero React re-render overhead)
         const observer = new MutationObserver((mutations) => {
           for (const m of mutations) {
-            if (m.addedNodes) {
-              m.addedNodes.forEach((n) => {
-                removeGoogleNodes(n);
-              });
-            }
-            if (m.type === "attributes" && m.target instanceof Element) {
-              removeGoogleNodes(m.target);
-            }
+            m.addedNodes.forEach((n) => {
+              if (n instanceof Element && isGoogleTranslateNode(n)) {
+                (n as HTMLElement).style.setProperty("display", "none", "important");
+                n.setAttribute("data-translate-hidden", "true");
+              }
+            });
           }
         });
 
         observer.observe(document.body, {
           childList: true,
-          subtree: true,
+          subtree: false,
         });
 
-        // فحص دوري احتياطي
-        const cleanupInterval = window.setInterval(() => {
-          try {
-            removeGoogleNodes(document.body);
-          } catch {}
-        }, 30000);
-
-        // تنظيف عند المغادرة
-        const onBeforeUnload = () => {
+        return () => {
           observer.disconnect();
-          clearInterval(cleanupInterval);
         };
-        window.addEventListener("beforeunload", onBeforeUnload, { once: true });
       } catch (e) {
         console.warn("[TranslateProtection] init failed:", e);
       }
-    }, 250); // 250ms تأخير لتقليل مخاطر الهيدرِيت
+    }, 300);
 
     return () => {
       clearTimeout(startTimer);
-      // لاحظ: نَمسح متى ما انفصل المكوّن
     };
   }, []);
 

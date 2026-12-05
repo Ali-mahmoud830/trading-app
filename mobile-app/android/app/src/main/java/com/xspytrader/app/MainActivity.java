@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
@@ -37,6 +38,8 @@ import androidx.work.WorkManager;
 
 import com.getcapacitor.BridgeActivity;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends BridgeActivity {
@@ -45,33 +48,32 @@ public class MainActivity extends BridgeActivity {
     private static final String BASE_ORIGIN = "https://www.xspy-trader.com";
 
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor();
     private ProgressBar topProgressBar;
     private TextView offlineBanner;
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback networkCallback;
     private long lastBackPressMs = 0L;
+    private int initialPollTicks = 0;
 
-    private final Runnable progressPoller = new Runnable() {
+    // Runs ONLY during initial page boot (stops cleanly as soon as WebView finishes loading)
+    private final Runnable initialLoadTracker = new Runnable() {
         @Override
         public void run() {
+            initialPollTicks++;
             WebView wv = getBridge() != null ? getBridge().getWebView() : null;
             if (wv != null && topProgressBar != null) {
                 int p = wv.getProgress();
-                if (p > 0 && p < 100) {
+                if (p > 0 && p < 100 && initialPollTicks < 45) {
                     if (topProgressBar.getVisibility() != View.VISIBLE) {
                         topProgressBar.setVisibility(View.VISIBLE);
                     }
                     topProgressBar.setProgress(p);
-                } else if (p >= 100 && topProgressBar.getVisibility() == View.VISIBLE) {
-                    topProgressBar.setProgress(100);
-                    uiHandler.postDelayed(() -> {
-                        if (topProgressBar != null) {
-                            topProgressBar.setVisibility(View.GONE);
-                        }
-                    }, 180);
+                    uiHandler.postDelayed(this, 180);
+                    return;
                 }
+                topProgressBar.setVisibility(View.GONE);
             }
-            uiHandler.postDelayed(this, 120);
         }
     };
 
@@ -96,17 +98,29 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        if (getWindow() != null) {
+            getWindow().setFlags(
+                    WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                    WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+            );
+        }
         super.onCreate(savedInstanceState);
 
-        NotificationHelper.ensureChannel(this);
-        requestNotificationPermissionIfNeeded();
-        scheduleBackgroundNotificationSync();
         configureWebViewBridge();
         attachNativeChromeOverlays();
         registerNetworkMonitor();
-        uiHandler.post(progressPoller);
+        uiHandler.post(initialLoadTracker);
 
         handleDeepLinkIntent(getIntent());
+
+        // Defer WorkManager / Room DB init to background thread AFTER WebView finishes initial paint
+        uiHandler.postDelayed(() -> bgExecutor.execute(() -> {
+            NotificationHelper.ensureChannel(getApplicationContext());
+            scheduleBackgroundNotificationSync();
+        }), 2500);
+
+        // Request notification permission cleanly after initial UI paint so startup never freezes
+        uiHandler.postDelayed(this::requestNotificationPermissionIfNeeded, 1500);
 
         // Native WebView history back navigation with double-back confirmation on root
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -144,7 +158,7 @@ public class MainActivity extends BridgeActivity {
                 if (webView != null) {
                     webView.loadUrl(BASE_ORIGIN + targetPath);
                 }
-            }, 350);
+            }, 250);
         }
     }
 
@@ -152,9 +166,12 @@ public class MainActivity extends BridgeActivity {
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView == null) return;
 
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+
         WebSettings settings = webView.getSettings();
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -166,6 +183,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void requestNotificationPermissionIfNeeded() {
+        if (isFinishing() || isDestroyed()) return;
         if (Build.VERSION.SDK_INT >= 33) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
@@ -207,7 +225,6 @@ public class MainActivity extends BridgeActivity {
 
         float density = getResources().getDisplayMetrics().density;
 
-        // Sleek 3dp cyan top loading bar
         topProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         topProgressBar.setMax(100);
         topProgressBar.setProgressTintList(ColorStateList.valueOf(Color.parseColor("#38BDF8")));
@@ -220,7 +237,6 @@ public class MainActivity extends BridgeActivity {
         );
         root.addView(topProgressBar, pbParams);
 
-        // Floating connectivity banner (visible only when offline)
         offlineBanner = new TextView(this);
         offlineBanner.setText("No internet connection — Reconnecting...");
         offlineBanner.setTextColor(Color.parseColor("#FDE68A"));
@@ -273,16 +289,19 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         super.onPause();
-        try {
-            CookieManager.getInstance().flush();
-        } catch (Exception ignored) {
-        }
+        bgExecutor.execute(() -> {
+            try {
+                CookieManager.getInstance().flush();
+            } catch (Exception ignored) {
+            }
+        });
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
         uiHandler.removeCallbacksAndMessages(null);
+        bgExecutor.shutdownNow();
         if (connectivityManager != null && networkCallback != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             try {
                 connectivityManager.unregisterNetworkCallback(networkCallback);

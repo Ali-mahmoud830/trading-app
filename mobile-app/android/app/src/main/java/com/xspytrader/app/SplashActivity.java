@@ -55,7 +55,7 @@ public class SplashActivity extends AppCompatActivity {
                 ObjectAnimator.ofFloat(glow, View.SCALE_X, 0.6f, 1.08f),
                 ObjectAnimator.ofFloat(glow, View.SCALE_Y, 0.6f, 1.08f)
         );
-        logoAnim.setDuration(750);
+        logoAnim.setDuration(500);
         logoAnim.setInterpolator(new DecelerateInterpolator(1.6f));
         logoAnim.start();
 
@@ -67,13 +67,13 @@ public class SplashActivity extends AppCompatActivity {
                 ObjectAnimator.ofFloat(subtitle, View.TRANSLATION_Y, 18f, 0f),
                 ObjectAnimator.ofFloat(securityBadge, View.ALPHA, 0f, 1f)
         );
-        textAnim.setStartDelay(220);
-        textAnim.setDuration(600);
+        textAnim.setStartDelay(120);
+        textAnim.setDuration(420);
         textAnim.setInterpolator(new DecelerateInterpolator());
         textAnim.start();
 
         ObjectAnimator progressAnim = ObjectAnimator.ofInt(progressBar, "progress", 0, 100);
-        progressAnim.setDuration(1750);
+        progressAnim.setDuration(850);
         progressAnim.setInterpolator(new AccelerateDecelerateInterpolator());
         progressAnim.start();
 
@@ -88,7 +88,7 @@ public class SplashActivity extends AppCompatActivity {
             startActivity(next);
             overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
             finish();
-        }, 1850);
+        }, 950);
     }
 
     @Override
