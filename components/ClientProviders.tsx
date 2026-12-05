@@ -9,6 +9,7 @@ import { Toaster as ShadcnToaster } from "@/components/ui/toaster";
 import ProtectionScript from "@/components/ProtectionScript";
 import BottomNavigation from "@/components/bottom-navigation";
 import PwaManager from "@/components/PwaManager";
+import GlobalNotificationSync from "@/components/GlobalNotificationSync";
 
 
 export default function ClientProviders({ children }: { children: ReactNode }) {
@@ -22,6 +23,9 @@ export default function ClientProviders({ children }: { children: ReactNode }) {
 
           {/* PWA Registration & Mobile Install Guide */}
           <PwaManager />
+
+          {/* Global Real-time & Native Phone Notifications */}
+          <GlobalNotificationSync />
 
 
 

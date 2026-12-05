@@ -23,11 +23,13 @@ export function SiteHeader() {
   return (
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-slate-800/50 bg-slate-950/70 backdrop-blur supports-[backdrop-filter]:bg-slate-950/60">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-blue-500 to-purple-600">
-            <TrendingUp className="h-5 w-5 text-white" />
-          </span>
-          <span className="text-base font-semibold text-white">{BRAND_NAME}</span>
+        <Link href="/" className="flex items-center gap-2.5">
+          <img
+            src="/icons/icon-192x192.png"
+            alt={BRAND_NAME}
+            className="h-9 w-9 rounded-xl border border-cyan-400/35 object-cover shadow-[0_0_14px_rgba(56,189,248,0.22)]"
+          />
+          <span className="text-base font-bold tracking-wide text-white">{BRAND_NAME}</span>
         </Link>
 
         <nav className="hidden items-center gap-6 md:flex">

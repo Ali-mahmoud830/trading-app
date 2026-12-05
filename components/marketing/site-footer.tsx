@@ -8,10 +8,12 @@ export function SiteFooter() {
       <div className="mx-auto max-w-7xl px-6 py-12">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-4">
           <div>
-            <div className="mb-4 flex items-center space-x-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-r from-blue-500 to-purple-600">
-                <TrendingUp className="h-5 w-5 text-white" />
-              </div>
+            <div className="mb-4 flex items-center space-x-2.5">
+              <img
+                src="/icons/icon-192x192.png"
+                alt={BRAND_NAME}
+                className="h-9 w-9 rounded-xl border border-cyan-400/35 object-cover shadow-[0_0_14px_rgba(56,189,248,0.22)]"
+              />
               <span className="text-xl font-bold text-white">{BRAND_NAME}</span>
             </div>
             <p className="max-w-xs text-sm text-slate-300">{BRAND_SHORT_DESCRIPTION}</p>

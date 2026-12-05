@@ -1,6 +1,9 @@
 package com.xspytrader.app;
 
+import android.Manifest;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
@@ -10,9 +13,12 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
@@ -21,10 +27,22 @@ import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 
 import com.getcapacitor.BridgeActivity;
 
+import java.util.concurrent.TimeUnit;
+
 public class MainActivity extends BridgeActivity {
+
+    private static final int REQ_NOTIF_PERMISSION = 1001;
+    private static final String BASE_ORIGIN = "https://www.xspy-trader.com";
 
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private ProgressBar topProgressBar;
@@ -57,13 +75,38 @@ public class MainActivity extends BridgeActivity {
         }
     };
 
+    public class XspyNativeInterface {
+        @JavascriptInterface
+        public void showNotification(String notifId, String title, String message, String targetPath) {
+            runOnUiThread(() ->
+                    NotificationHelper.showNotification(MainActivity.this, notifId, title, message, targetPath)
+            );
+        }
+
+        @JavascriptInterface
+        public void triggerHaptic() {
+            runOnUiThread(() -> {
+                View decor = getWindow() != null ? getWindow().getDecorView() : null;
+                if (decor != null) {
+                    decor.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                }
+            });
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        NotificationHelper.ensureChannel(this);
+        requestNotificationPermissionIfNeeded();
+        scheduleBackgroundNotificationSync();
+        configureWebViewBridge();
         attachNativeChromeOverlays();
         registerNetworkMonitor();
         uiHandler.post(progressPoller);
+
+        handleDeepLinkIntent(getIntent());
 
         // Native WebView history back navigation with double-back confirmation on root
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -83,6 +126,79 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleDeepLinkIntent(intent);
+    }
+
+    private void handleDeepLinkIntent(Intent intent) {
+        if (intent == null) return;
+        String targetPath = intent.getStringExtra("target_path");
+        if (targetPath != null && targetPath.startsWith("/")) {
+            uiHandler.postDelayed(() -> {
+                WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                if (webView != null) {
+                    webView.loadUrl(BASE_ORIGIN + targetPath);
+                }
+            }, 350);
+        }
+    }
+
+    private void configureWebViewBridge() {
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView == null) return;
+
+        WebSettings settings = webView.getSettings();
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setAllowFileAccess(true);
+        settings.setAllowContentAccess(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
+
+        webView.addJavascriptInterface(new XspyNativeInterface(), "XspyNative");
+    }
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(
+                        this,
+                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                        REQ_NOTIF_PERMISSION
+                );
+            }
+        }
+    }
+
+    private void scheduleBackgroundNotificationSync() {
+        try {
+            Constraints constraints = new Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build();
+
+            PeriodicWorkRequest workRequest = new PeriodicWorkRequest.Builder(
+                    NotificationSyncWorker.class,
+                    15,
+                    TimeUnit.MINUTES
+            )
+                    .setConstraints(constraints)
+                    .build();
+
+            WorkManager.getInstance(getApplicationContext()).enqueueUniquePeriodicWork(
+                    "xspy_notif_sync_v1",
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    workRequest
+            );
+        } catch (Exception ignored) {
+        }
     }
 
     private void attachNativeChromeOverlays() {
@@ -157,7 +273,6 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         super.onPause();
-        // Ensure auth session cookies are immediately persisted to disk
         try {
             CookieManager.getInstance().flush();
         } catch (Exception ignored) {

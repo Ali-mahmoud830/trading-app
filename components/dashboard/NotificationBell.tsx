@@ -67,6 +67,7 @@ export default function NotificationBell({ userId }: { userId: string }) {
   const [activeTab, setActiveTab] = useState<"all" | "unread" | "broadcasts">("all");
   const [selectedNotif, setSelectedNotif] = useState<Notification | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [canEnableWebPush, setCanEnableWebPush] = useState(false);
   const [position, setPosition] = useState<{ top: number; right: number }>({
     top: 60,
     right: 20,
@@ -77,7 +78,32 @@ export default function NotificationBell({ userId }: { userId: string }) {
 
   useEffect(() => {
     setMounted(true);
+    try {
+      const hasNativeBridge = Boolean(
+        (window as unknown as { XspyNative?: unknown }).XspyNative
+      );
+      if (
+        !hasNativeBridge &&
+        typeof Notification !== "undefined" &&
+        Notification.permission === "default"
+      ) {
+        setCanEnableWebPush(true);
+      }
+    } catch {}
   }, []);
+
+  const handleEnableWebPush = async () => {
+    try {
+      if (typeof Notification === "undefined") return;
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        setCanEnableWebPush(false);
+        toast.success("Phone & browser alerts enabled!");
+      } else if (perm === "denied") {
+        setCanEnableWebPush(false);
+      }
+    } catch {}
+  };
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -477,6 +503,22 @@ export default function NotificationBell({ userId }: { userId: string }) {
                   </Button>
                 </div>
               </div>
+
+              {/* One-tap Web/PWA Push Opt-in */}
+              {canEnableWebPush && (
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-cyan-500/10 border-b border-cyan-500/20 text-xs">
+                  <span className="text-cyan-200 font-medium">
+                    Receive instant device alerts for trading signals
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleEnableWebPush}
+                    className="shrink-0 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold px-2.5 py-1 transition-colors"
+                  >
+                    Enable
+                  </button>
+                </div>
+              )}
 
               {/* Filter Tabs */}
               <div className="flex items-center gap-1 px-4 py-2 border-b border-slate-800/60 bg-slate-900/60 text-xs">

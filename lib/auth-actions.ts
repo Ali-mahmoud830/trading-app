@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { headers, cookies } from "next/headers";
 import { processNewUserReferral } from "./actions/handle-referrals";
-import { sendEmail } from "@/lib/email";
+import { sendEmail, buildBrandedSecurityEmail } from "@/lib/email";
 
 // ✅ تعريف ActionState
 export type ActionState = {
@@ -26,57 +26,18 @@ function generateOtp(): string {
 async function sendVerificationEmail(to: string, fullName: string, otp: string) {
   return sendEmail({
     to,
-    subject: "🔐 Your Verification Code – Xspy Trader",
-    html: `
-      <!DOCTYPE html>
-      <html lang="en">
-      <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-      <body style="margin:0;padding:0;background:#0a0f1e;font-family:'Segoe UI',Arial,sans-serif;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="background:#0a0f1e;padding:40px 0;">
-          <tr><td align="center">
-            <table width="520" cellpadding="0" cellspacing="0" style="background:#0f172a;border-radius:16px;border:1px solid #1e293b;overflow:hidden;">
-              <!-- Header -->
-              <tr>
-                <td style="background:linear-gradient(135deg,#1e3a5f,#0f172a);padding:28px 36px;text-align:center;border-bottom:1px solid #1e293b;">
-                  <p style="margin:0;font-size:22px;font-weight:700;color:#60a5fa;letter-spacing:1px;">🔐 Xspy Trader</p>
-                  <p style="margin:6px 0 0;font-size:13px;color:#64748b;">Account Security Verification</p>
-                </td>
-              </tr>
-              <!-- Body -->
-              <tr>
-                <td style="padding:32px 36px;">
-                  <p style="margin:0 0 8px;font-size:15px;color:#cbd5e1;">Hello <strong style="color:#e2e8f0;">${fullName || "Trader"}</strong>,</p>
-                  <p style="margin:0 0 24px;font-size:14px;color:#94a3b8;line-height:1.6;">
-                    Thank you for signing up with Xspy Trader. To verify your email address and activate your account, please enter the one-time code below:
-                  </p>
-                  <!-- OTP Block -->
-                  <table width="100%" cellpadding="0" cellspacing="0">
-                    <tr>
-                      <td style="background:#1e3a5f;border:1px solid #3b82f6;border-radius:12px;padding:28px;text-align:center;">
-                        <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:#60a5fa;letter-spacing:2px;text-transform:uppercase;">Your Verification Code</p>
-                        <p style="margin:12px 0 4px;font-size:48px;font-weight:900;letter-spacing:14px;color:#ffffff;font-variant-numeric:tabular-nums;">${otp}</p>
-                        <p style="margin:8px 0 0;font-size:12px;color:#f59e0b;">⏱ Expires in 15 minutes</p>
-                      </td>
-                    </tr>
-                  </table>
-                  <p style="margin:24px 0 0;font-size:13px;color:#64748b;line-height:1.6;">
-                    If you did not request this account, please disregard this email.
-                  </p>
-                </td>
-              </tr>
-              <!-- Footer -->
-              <tr>
-                <td style="padding:20px 36px;border-top:1px solid #1e293b;text-align:center;">
-                  <p style="margin:0;font-size:11px;color:#334155;">© 2025 Xspy Trader · <a href="https://xspy-trader.com" style="color:#475569;text-decoration:none;">xspy-trader.com</a></p>
-                  <p style="margin:4px 0 0;font-size:10px;color:#1e293b;">Sent from no-reply@xspy-trader.com</p>
-                </td>
-              </tr>
-            </table>
-          </td></tr>
-        </table>
-      </body>
-      </html>
-    `,
+    subject: "🔐 Your Verification Code – XSPY Trader",
+    html: buildBrandedSecurityEmail({
+      title: "Account Activation Code",
+      subtitle: "Account Security Verification",
+      recipientName: fullName || "Trader",
+      intro:
+        "Thank you for joining XSPY Trader. To verify your email address and activate your account, please enter the one-time verification code below:",
+      otp,
+      expiryText: "⏱ Expires in 15 minutes",
+      warningText:
+        "If you did not request this account, please disregard this email.",
+    }),
   });
 }
 
