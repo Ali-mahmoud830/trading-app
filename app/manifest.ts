@@ -7,12 +7,12 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "XSPY Trader",
     description:
       "Professional binary options trading platform, cloud mining packages, and secure wallet management.",
-    start_url: "/dashboard",
+    start_url: "/auth/login",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#060d1c",
-    theme_color: "#0b132b",
+    background_color: "#050b18",
+    theme_color: "#050b18",
     categories: ["finance", "business"],
     icons: [
       {

@@ -3,7 +3,7 @@
   "appName": "XSPY Trader",
   "webDir": "www",
   "server": {
-    "url": "https://www.xspy-trader.com",
+    "url": "https://www.xspy-trader.com/auth/login",
     "cleartext": false,
     "allowNavigation": [
       "www.xspy-trader.com",
@@ -14,7 +14,7 @@
     "errorPath": "offline.html"
   },
   "android": {
-    "backgroundColor": "#060d1c",
+    "backgroundColor": "#050b18",
     "allowMixedContent": false,
     "captureInput": true,
     "webContentsDebuggingEnabled": false
@@ -22,7 +22,7 @@
   "plugins": {
     "StatusBar": {
       "style": "DARK",
-      "backgroundColor": "#060d1c",
+      "backgroundColor": "#050b18",
       "overlaysWebView": false
     }
   }

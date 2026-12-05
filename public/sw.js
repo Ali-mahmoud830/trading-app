@@ -1,7 +1,7 @@
 // Minimal standard PWA service worker for XSPY Trader
 // Keeps API calls, authentication, and live prices network-only so data is never stale.
 
-const CACHE_NAME = "xspy-pwa-v1";
+const CACHE_NAME = "xspy-pwa-v2";
 const STATIC_ASSETS = [
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",

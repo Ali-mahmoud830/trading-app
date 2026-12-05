@@ -277,10 +277,22 @@ export default function LoginForm({ initialEmail = "", initialVerify = false }: 
   // 2. STANDARD SIGN IN VIEW
   // ════════════════════════════════════════════════════════════════════════════
   return (
-    <Card className="w-full max-w-md trading-card">
-      <CardHeader className="space-y-2 text-center">
-        <CardTitle className="text-3xl font-bold text-white">{t("auth.welcomeBack")}</CardTitle>
-        <CardDescription className="text-slate-300">
+    <Card className="w-full max-w-md trading-card border-cyan-500/20 bg-slate-950/80 backdrop-blur-xl shadow-2xl">
+      <CardHeader className="space-y-2.5 text-center pb-4">
+        <div className="mx-auto flex flex-col items-center gap-2">
+          <div className="relative h-16 w-16 overflow-hidden rounded-2xl border border-cyan-400/35 shadow-[0_0_24px_rgba(56,189,248,0.28)]">
+            <img
+              src="/icons/icon-192x192.png"
+              alt="XSPY Trader"
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <span className="text-[11px] font-bold tracking-[0.28em] text-cyan-300/90 uppercase">
+            XSPY Trader
+          </span>
+        </div>
+        <CardTitle className="text-2xl sm:text-3xl font-bold text-white">{t("auth.welcomeBack")}</CardTitle>
+        <CardDescription className="text-slate-300 text-sm">
           {t("auth.signInSubtitle")}
         </CardDescription>
       </CardHeader>
