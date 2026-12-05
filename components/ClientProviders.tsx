@@ -8,6 +8,7 @@ import { Toaster } from "sonner";
 import { Toaster as ShadcnToaster } from "@/components/ui/toaster";
 import ProtectionScript from "@/components/ProtectionScript";
 import BottomNavigation from "@/components/bottom-navigation";
+import PwaManager from "@/components/PwaManager";
 
 
 export default function ClientProviders({ children }: { children: ReactNode }) {
@@ -18,6 +19,9 @@ export default function ClientProviders({ children }: { children: ReactNode }) {
 
           {/* ✅ سكربت الحماية */}
           <ProtectionScript />
+
+          {/* PWA Registration & Mobile Install Guide */}
+          <PwaManager />
 
 
 

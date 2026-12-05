@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">XSPY Trader</string>
+    <string name="title_activity_main">XSPY Trader</string>
+    <string name="package_name">com.xspytrader.app</string>
+    <string name="custom_url_scheme">com.xspytrader.app</string>
+</resources>

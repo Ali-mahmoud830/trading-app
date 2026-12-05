@@ -40,3 +40,13 @@ next-env.d.ts
 
 # Large video tutorial files (hosted on Supabase Storage public CDN)
 public/outputs/*.mp4
+
+# Capacitor Android build artifacts & local keystores
+mobile-app/node_modules/
+mobile-app/android/.gradle/
+mobile-app/android/build/
+mobile-app/android/app/build/
+mobile-app/android/local.properties
+*.keystore
+*.jks
+*.apk

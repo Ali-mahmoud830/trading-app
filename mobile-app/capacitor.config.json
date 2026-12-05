@@ -1,0 +1,29 @@
+{
+  "appId": "com.xspytrader.app",
+  "appName": "XSPY Trader",
+  "webDir": "www",
+  "server": {
+    "url": "https://www.xspy-trader.com",
+    "cleartext": false,
+    "allowNavigation": [
+      "www.xspy-trader.com",
+      "xspy-trader.com",
+      "*.xspy-trader.com",
+      "*.supabase.co"
+    ],
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "backgroundColor": "#060d1c",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#060d1c",
+      "overlaysWebView": false
+    }
+  }
+}

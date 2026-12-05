@@ -54,7 +54,7 @@ export default function BottomNavigation() {
     <nav
       aria-label="Primary bottom navigation"
       className={cn(
-        "fixed bottom-0 inset-x-0 z-50 border-t",
+        "fixed bottom-0 inset-x-0 z-50 border-t pb-[env(safe-area-inset-bottom)]",
         "bg-white/85 dark:bg-gray-900/85 backdrop-blur supports-[backdrop-filter]:bg-white/70 dark:supports-[backdrop-filter]:bg-gray-900/70"
       )}
     >
