@@ -2,7 +2,7 @@ import { Resend } from "resend";
 
 // Verified production domain sender — do not change this address.
 const FROM_ADDRESS = "Xspy Trader Security <no-reply@xspy-trader.com>";
-const BRAND_LOGO_URL = "https://www.xspy-trader.com/icons/icon-192x192.png";
+const BRAND_LOGO_URL = "https://www.xspy-trader.com/icons/xspy-3d-192.png";
 
 interface SendEmailOptions {
   to: string;

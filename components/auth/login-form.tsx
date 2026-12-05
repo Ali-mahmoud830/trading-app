@@ -282,7 +282,7 @@ export default function LoginForm({ initialEmail = "", initialVerify = false }: 
         <div className="mx-auto flex flex-col items-center gap-2">
           <div className="relative h-16 w-16 overflow-hidden rounded-2xl border border-cyan-400/35 shadow-[0_0_24px_rgba(56,189,248,0.28)]">
             <img
-              src="/icons/icon-192x192.png"
+              src="/icons/xspy-3d-192.png"
               alt="XSPY Trader"
               className="h-full w-full object-cover"
             />

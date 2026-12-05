@@ -16,19 +16,19 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ["finance", "business"],
     icons: [
       {
-        src: "/icons/icon-192x192.png",
+        src: "/icons/xspy-3d-192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/icon-512x512.png",
+        src: "/icons/xspy-3d-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/icons/icon-maskable-512x512.png",
+        src: "/icons/xspy-3d-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
@@ -39,19 +39,19 @@ export default function manifest(): MetadataRoute.Manifest {
         name: "Trading",
         short_name: "Trade",
         url: "/dashboard/trading",
-        icons: [{ src: "/icons/icon-192x192.png", sizes: "192x192" }],
+        icons: [{ src: "/icons/xspy-3d-192.png", sizes: "192x192" }],
       },
       {
         name: "Deposit",
         short_name: "Deposit",
         url: "/dashboard/instant-deposit",
-        icons: [{ src: "/icons/icon-192x192.png", sizes: "192x192" }],
+        icons: [{ src: "/icons/xspy-3d-192.png", sizes: "192x192" }],
       },
       {
         name: "Withdraw",
         short_name: "Withdraw",
         url: "/dashboard/withdraw",
-        icons: [{ src: "/icons/icon-192x192.png", sizes: "192x192" }],
+        icons: [{ src: "/icons/xspy-3d-192.png", sizes: "192x192" }],
       },
     ],
   };

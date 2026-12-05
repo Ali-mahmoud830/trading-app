@@ -25,7 +25,7 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2.5">
           <img
-            src="/icons/icon-192x192.png"
+            src="/icons/xspy-3d-192.png"
             alt={BRAND_NAME}
             className="h-9 w-9 rounded-xl border border-cyan-400/35 object-cover shadow-[0_0_14px_rgba(56,189,248,0.22)]"
           />

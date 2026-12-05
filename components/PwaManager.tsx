@@ -85,7 +85,7 @@ export default function PwaManager() {
     <div className="fixed bottom-20 left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-cyan-500/30 bg-slate-950/95 p-3.5 text-slate-100 shadow-2xl backdrop-blur-md">
       <div className="flex items-start gap-3">
         <img
-          src="/icons/icon-192x192.png"
+          src="/icons/xspy-3d-192.png"
           alt="XSPY Trader"
           className="h-11 w-11 shrink-0 rounded-xl border border-cyan-400/30 object-cover"
         />

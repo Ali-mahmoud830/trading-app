@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { CountrySelect } from "@/components/ui/country-select";
 import { formatDateTime } from "@/lib/format";
+import MobileAppCard from "@/components/profile/MobileAppCard";
 
 interface ProfileClientProps {
   user: any | null;
@@ -532,6 +533,9 @@ export default function ProfileClient({ user, profile, preferences }: ProfileCli
                 </div>
               </CardContent>
             </Card>
+
+            {/* Mobile App Download & Auto-Update Card */}
+            <MobileAppCard />
           </div>
 
           {/* Main Content */}

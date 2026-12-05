@@ -126,8 +126,8 @@ export default function GlobalNotificationSync() {
             const reg = await navigator.serviceWorker.ready;
             await reg.showNotification(trTitle, {
               body: trMsg,
-              icon: "/icons/icon-192x192.png",
-              badge: "/icons/icon-192x192.png",
+              icon: "/icons/xspy-3d-192.png",
+              badge: "/icons/xspy-3d-192.png",
               tag: n.id,
               data: { url: targetPath },
             });
@@ -137,7 +137,7 @@ export default function GlobalNotificationSync() {
         try {
           const notif = new Notification(trTitle, {
             body: trMsg,
-            icon: "/icons/icon-192x192.png",
+            icon: "/icons/xspy-3d-192.png",
             tag: n.id,
           });
           notif.onclick = () => {

@@ -1,11 +1,11 @@
 // Standard PWA service worker for XSPY Trader
 // Keeps API calls, authentication, and live prices network-only so data is never stale.
 
-const CACHE_NAME = "xspy-pwa-v3";
+const CACHE_NAME = "xspy-pwa-v4";
 const STATIC_ASSETS = [
-  "/icons/icon-192x192.png",
-  "/icons/icon-512x512.png",
-  "/icons/apple-touch-icon.png",
+  "/icons/xspy-3d-192.png",
+  "/icons/xspy-3d-512.png",
+  "/icons/xspy-3d-180.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -68,10 +68,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for static app icons only
+  // Network-first for static app icons so updated icons appear immediately
   if (url.pathname.startsWith("/icons/")) {
     event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request))
+      fetch(request)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(request))
     );
     return;
   }
